@@ -1,0 +1,24 @@
+{
+  "name": "myai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Train your own AI in the browser. No account, no cloud, no prior knowledge.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node build.mjs --serve",
+    "build": "node build.mjs",
+    "test": "node --test",
+    "check": "node build.mjs --check",
+    "pictures": "node scripts/pictures.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/instrument-sans": "^5.2.5",
+    "@fontsource/michroma": "^5.2.5",
+    "esbuild": "^0.25.0",
+    "puppeteer-core": "^26.3.0"
+  }
+}

@@ -1,0 +1,63 @@
+/** Keeps AIs on this device and reads and writes the file people pass around. */
+import { Net, fromBase64, toBase64 } from "../brain/net.js";
+import { SIDE } from "../brain/see.js";
+
+const open = () =>
+  new Promise((done, fail) => {
+    const ask = indexedDB.open("myai", 1);
+    ask.onupgradeneeded = () => ask.result.createObjectStore("ais", { keyPath: "id" });
+    ask.onsuccess = () => done(ask.result);
+    ask.onerror = () => fail(ask.error);
+  });
+async function run(mode, act) {
+  const db = await open();
+  try {
+    return await new Promise((done, fail) => {
+      const t = db.transaction("ais", mode);
+      const ask = act(t.objectStore("ais"));
+      t.oncomplete = () => done(ask.result);
+      t.onerror = t.onabort = () => fail(t.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+export const save = (ai) => run("readwrite", (s) => s.put(structuredClone({ ...ai, changed: Date.now() })));
+export const remove = (id) => run("readwrite", (s) => s.delete(id));
+export const all = async () => (await run("readonly", (s) => s.getAll())).sort((a, b) => b.changed - a.changed);
+
+/** `memory` false leaves the lessons out: the AI still works, but the pictures stay home. */
+export function toFile(ai, { memory = true } = {}) {
+  const { id, changed, ...rest } = ai;
+  if (rest.things) rest.things = rest.things.map((t) => ({ name: t.name, pictures: memory ? t.pictures.map(toBase64) : [] }));
+  if (rest.text && !memory) rest.text = rest.text.slice(0, 600);
+  return JSON.stringify({ format: "myai", version: 1, ai: rest });
+}
+
+const str = (v, max) => { if (typeof v !== "string") throw new Error("text expected"); return v.slice(0, max); };
+const arr = (v, max) => { if (!Array.isArray(v)) throw new Error("list expected"); return v.slice(0, max); };
+
+/** Files come from other people, so every field is checked before it is used. */
+export function fromFile(content) {
+  const { format, version, ai } = JSON.parse(content);
+  if (format !== "myai" || version !== 1) throw new Error("not a MyAi file");
+  const out = { id: crypto.randomUUID(), kind: str(ai.kind, 9), name: str(ai.name, 40), net: null, letters: null, result: null, stale: false };
+  if (out.kind === "talk") out.topics = arr(ai.topics, 60).map((t) => ({ title: str(t.title, 80), answer: str(t.answer, 2000), phrases: arr(t.phrases, 300).map((p) => str(p, 300)) }));
+  else if (out.kind === "see") {
+    out.drawing = ai.drawing === true;
+    out.things = arr(ai.things, 30).map((t) => ({ name: str(t.name, 60), pictures: arr(t.pictures, 400).map((p) => { const b = fromBase64(str(p, 40_000)); if (b.length !== SIDE * SIDE * 3) throw new Error("picture size"); return b; }) }));
+  } else if (out.kind === "write") out.text = str(ai.text, 400_000);
+  else throw new Error("unknown kind");
+  if (ai.net) {
+    const size = (v, max) => { if (!Number.isInteger(v) || v < 1 || v > max) throw new Error("net size"); return v; };
+    const net = { inputs: size(ai.net.inputs, 20_000), hidden: arr(ai.net.hidden, 3).map((n) => size(n, 512)), outputs: size(ai.net.outputs, 200), rows: arr(ai.net.rows, 20_000).map((n) => { if (!Number.isInteger(n)) throw new Error("rows"); return n; }), blocks: arr(ai.net.blocks, 9).map((b) => { if (!Number.isFinite(b.scale)) throw new Error("scale"); return { scale: b.scale, data: str(b.data, 12_000_000) }; }) };
+    Net.unpack(net);
+    out.net = net;
+    if (out.kind === "write") { out.letters = arr(ai.letters, 100).map((c) => str(c, 4)); if (out.letters.length !== net.outputs) throw new Error("letters"); }
+    if (out.kind === "see" && net.outputs !== out.things.length) throw new Error("things");
+    if (out.kind === "talk" && net.outputs !== out.topics.length + 1) throw new Error("topics");
+  }
+  if (Number.isInteger(ai.result?.right) && Number.isInteger(ai.result?.of)) out.result = { right: ai.result.right, of: ai.result.of };
+  out.stale = ai.stale === true;
+  return out;
+}
