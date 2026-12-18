@@ -56,7 +56,15 @@ Gut zu wissen:
 - Sie antwortet mit Sätzen aus deinen Einträgen, nicht frei in eigenen Worten. Das soll später ein eigenes kleines Sprachmodell können.
 - **Als fertige Seite** weitergegeben enthält sie alles, was sie über dich weiß. Gib sie nur Menschen, die das lesen dürfen.
 
-Später soll sie auch Webseiten lesen können, die du ihr nennst, und offene Fragen selbst nachschlagen. Was sie dabei findet, prüfst du, bevor sie es lernt. Ein Datum dafür gibt es noch nicht.
+## Mit dem Helfer: Webseiten, PDFs und selbst dazulernen
+
+Mit dem [Helfer](HELFER.md), einem kleinen Programm für Mac und Windows, kann sie mehr:
+
+1. **Aus dem Netz:** Gib eine Adresse ein und wähle **Nur diese Seite** oder **Diese Website**. Du siehst, welche Seite sie gerade liest, und kannst jederzeit abbrechen. Jede Seite wird ein Eintrag mit Adresse und Datum. Antworten daraus haben einen Link **Seite öffnen**.
+2. **PDFs** fügst du unter **Dateien** hinzu, wie Textdateien.
+3. **Selbst dazulernen:** Schalte es ein, trag Interessen ein und, wenn du magst, Websites, auf denen sie suchen darf. Sie sucht bei Wikipedia und dort nach Antworten auf ihre offenen Fragen, solange MyAi offen ist. Was sie findet, steht unter **Gelernt – bitte prüfen**. Du übernimmst es oder verwirfst es. Übernimmst du eine Antwort auf eine offene Frage, ist die Frage erledigt.
+
+Du kommst aus der Datei-Version? **Mit Helfer weitermachen** speichert eine Sicherung mit allen KIs. In der Helfer-Version holst du sie mit **Sicherung übernehmen**.
 
 ## Was sie nicht kann
 

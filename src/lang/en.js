@@ -302,6 +302,9 @@ export default {
     takenBroken: "Taken over: {n}. Damaged and therefore left out: {broken}.",
     bad: "This is not a MyAi backup.",
     twin: "“{name}” is already here. Replace it? “Cancel” puts it next to it.",
+    quit: "Stop the helper",
+    quitAsk: "Stop the helper? Your AIs stay saved. Start it again to carry on.",
+    quitDone: "The helper is off. You can close this window.",
   },
   explain: {
     open: "How does an AI work?",

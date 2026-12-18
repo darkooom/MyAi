@@ -27,3 +27,5 @@ jobs:
         run: npm test
       - name: MyAi.html matches the source
         run: npm run check
+      - name: The helper becomes a program that starts
+        run: MYAI_BUILD=1 node --test test/helper/build.test.js

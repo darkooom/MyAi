@@ -188,6 +188,12 @@ page carries a [security policy](src/shell.js) with `connect-src 'none'`, so the
 any request it might try to make. There is no telemetry and no web font from elsewhere. Camera
 pictures are reduced to 64 × 64 pixels before they are stored.
 
+The [helper](docs/HELFER.md) is an optional small program that lets *Know you* read web pages and
+PDFs and look things up by itself. It serves MyAi at `http://127.0.0.1:4601/`, where the page may
+talk to the helper and nothing else (`connect-src 'self'`); the helper answers only that page,
+obeys `robots.txt`, never reads anything in your home network and stores nothing personal. Without
+it, `MyAi.html` stays exactly as closed as described above.
+
 When you pass on a finished page, the dialog tells you what is inside. A writing AI can repeat
 passages from the text it has read, so do not share one that has read your diary. A finished page
 of *Know you* contains everything it knows about you, and the app asks before saving it.
@@ -209,13 +215,17 @@ npm run dev        # http://localhost:4600, rebuilds on every change
 | `npm test`         | Train all four abilities for real and check what they can do        |
 | `npm run check`    | Make sure `MyAi.html` matches the source                            |
 | `npm run pictures` | Film the README pictures again (needs Chrome, ffmpeg, WebP tools)   |
+| `npm run helfer`   | Start the [helper](docs/HELFER.md) from the source and open MyAi in it |
+| `npm run helfer:bauen` | Build the helper as a program of its own into `dist/`           |
 
 ```text
 src/brain/    the neural net, written by hand, and the four abilities
 src/being/    the figure: point clouds, shaders, anatomy of the real net
 src/ui/       camera, drawing pad, storage, sound
 src/lang/     English and German
-test/         lessons with an exam, and damaged files that must be refused
+src/screens/  "Know you", the web and learning by itself, "How does an AI work?"
+helper/       the optional helper: serves MyAi, reads pages and PDFs, looks things up
+test/         lessons with an exam, damaged files that must be refused, the helper against local test sites
 ```
 
 Want it in your language? Copy `src/lang/en.js`, translate it and open a pull request. See

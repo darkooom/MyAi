@@ -160,7 +160,8 @@ async function home() {
       h("button", { class: "second", onclick: () => { ai = { ...fresh("write"), ...samples(lang).write }; train(); } }, t("demo")),
       h("button", { class: "second", onclick: () => explain({ t, h, say, being, show, home }) }, t("explain.open")),
       h("button", { class: "quiet", onclick: load }, t("openFile")),
-      helper ? h("button", { class: "quiet", onclick: takeBackup }, t("move.take")) : h("button", { class: "quiet", onclick: move }, t("move.button"))),
+      helper ? h("button", { class: "quiet", onclick: takeBackup }, t("move.take")) : h("button", { class: "quiet", onclick: move }, t("move.button")),
+      helper ? h("button", { class: "quiet", onclick: async () => { if (!confirm(t("move.quitAsk"))) return; await helper.post("/api/quit"); say(t("move.quitDone")); } }, t("move.quit")) : null),
     !helper && moved ? h("p", { class: "note" }, t("move.moved", { date: new Date(moved).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") })) : null,
     mine));
   rest();

@@ -107,6 +107,31 @@ text, never as markup.
 
 "As a finished page" wraps the same data into a copy of the whole app.
 
+Version 3 of the file adds entries read from the web (with their address), the settings for
+learning by itself and the finds still waiting to be checked. Versions 1 and 2 still open. A backup
+for moving to the helper (`.myai-sicherung.json`) holds every AI; each is checked on its own, and a
+damaged one is left out whole.
+
+## The helper
+
+The optional [helper](HELFER.md) is a small Node program. It serves MyAi itself, so the page and
+the helper share one origin (`http://127.0.0.1:4601`) and no CORS is needed. The page it serves
+carries a random key, new at every start; every request under `/api/` must bring it, and the Host
+and Origin headers must name that address, which defeats DNS rebinding. A `file://` page has the
+origin `null`, which every local file shares; that is why the file version cannot use the helper.
+
+Every request to the web goes through one fetcher: it reads `robots.txt` (RFC 9309), waits at
+least a second between two requests to one host across all jobs, follows at most five redirects
+and checks each, takes only HTML and plain text up to 2 MB, and refuses addresses in the home
+network, also when a name or a redirect leads there. The text of a page is taken out by a small
+tolerant parser of its own: menus, scripts and forms are left out, an article is preferred to the
+rest. PDFs are read with pdf.js in memory.
+
+Learning by itself is driven by the page, not the helper: only while MyAi is open, at most every
+six hours. The helper looks the questions up on Wikipedia through its API and follows at most three
+fitting links per allowed site. The page keeps from each result only the passages that the keyword
+search finds for the question, and puts them on a list a person checks.
+
 ## Source
 
 ```text
@@ -119,4 +144,5 @@ src/app.js     the screens
 src/screens/   "Know you" and the chapter "How does an AI work?"
 src/shell.js   the page around it all, including the security policy
 build.mjs      packs everything into MyAi.html
+helper/        the optional helper (see HELFER.md)
 ```

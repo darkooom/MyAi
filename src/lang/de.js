@@ -302,6 +302,9 @@ export default {
     takenBroken: "Übernommen: {n}. Beschädigt und deshalb nicht dabei: {broken}.",
     bad: "Das ist keine MyAi-Sicherung.",
     twin: "„{name}“ gibt es hier schon. Ersetzen? Mit „Abbrechen“ legst du sie daneben.",
+    quit: "Helfer beenden",
+    quitAsk: "Den Helfer beenden? Deine KIs bleiben gespeichert. Zum Weitermachen startest du ihn wieder.",
+    quitDone: "Der Helfer ist aus. Du kannst dieses Fenster schließen.",
   },
   explain: {
     open: "Wie funktioniert eine KI?",

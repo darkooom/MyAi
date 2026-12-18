@@ -1,11 +1,11 @@
 /**
  * Starts the helper: serves MyAi at http://127.0.0.1:4601/ and opens it in
- * the browser. `npm run helfer` runs this file; the finished program runs
- * helper/program.js, which brings the page along instead of building it.
+ * the browser. `npm run helfer` comes here through helper/dev.js, which builds
+ * the page from the source; the finished program through helper/program.js,
+ * which brings the page along.
  */
 import { spawn } from "node:child_process";
 import { request } from "node:http";
-import { pathToFileURL } from "node:url";
 
 import { routes } from "./api.js";
 import { HOST, PORT } from "./guard.js";
@@ -45,7 +45,9 @@ export async function start(template, argv = process.argv.slice(2), { home = tru
   const fake = homeNet ? argv.find((a) => a.startsWith("--wikipedia="))?.slice(12) : null;
   const wiki = fake ? () => fake.replace(/\/$/, "") : undefined;
   if (argv.includes("--selbsttest")) return selfTest(page);
-  const helper = createHelper({ page, routes: routes({ homeNet, ...(wiki ? { wiki } : {}) }) });
+  let helper = null;
+  const quit = () => { setTimeout(() => void helper.close().then(() => process.exit(0)), 100); return { bye: true }; };
+  helper = createHelper({ page, routes: [{ method: "POST", path: /^\/api\/quit$/, run: quit }, ...routes({ homeNet, ...(wiki ? { wiki } : {}) })] });
   const url = `http://${HOST}:${PORT}/`;
   try {
     await helper.listen(PORT);
@@ -82,9 +84,4 @@ async function selfTest(page) {
   console.log(ok ? `selbsttest ok ${VERSION}` : `selbsttest FAILED ${home.status} ${hello.status} ${locked.status}`);
   process.exitCode = ok ? 0 : 1;
   return null;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { make } = await import("../build.mjs");
-  await start(await make({ helper: MARK }));
 }

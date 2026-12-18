@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Windows-Warnung beim ersten Start / Windows warning on first start</title>
+  <desc id="d">Links: das blaue Fenster mit dem Link „Weitere Informationen“, markiert. Rechts: dasselbe Fenster danach, mit dem Knopf „Trotzdem ausführen“, markiert.</desc>
+  <rect width="960" height="360" fill="#0b1a20"/>
+  <!-- Step 1 -->
+  <g transform="translate(30 30)">
+    <rect width="420" height="270" rx="4" fill="#1764b4"/>
+    <text x="24" y="44" fill="#fff" font-size="22" font-weight="600">Der Computer wurde durch</text>
+    <text x="24" y="72" fill="#fff" font-size="22" font-weight="600">Windows geschützt</text>
+    <text x="24" y="108" fill="#dbe9f7" font-size="14">Von Microsoft Defender SmartScreen wurde der</text>
+    <text x="24" y="128" fill="#dbe9f7" font-size="14">Start einer unbekannten App verhindert. …</text>
+    <rect x="18" y="146" width="186" height="30" rx="4" fill="none" stroke="#ffbe78" stroke-width="3"/>
+    <text x="24" y="167" fill="#fff" font-size="15" text-decoration="underline">Weitere Informationen</text>
+    <rect x="296" y="222" width="104" height="32" fill="#e6e6e6"/>
+    <text x="348" y="243" fill="#111" font-size="14" text-anchor="middle">Nicht ausführen</text>
+  </g>
+  <text x="240" y="336" fill="#ffbe78" font-size="18" font-weight="600" text-anchor="middle">1. „Weitere Informationen“ klicken</text>
+  <!-- Arrow -->
+  <path d="M465 165 h28 m-10 -10 l10 10 l-10 10" stroke="#ffbe78" stroke-width="3" fill="none"/>
+  <!-- Step 2 -->
+  <g transform="translate(510 30)">
+    <rect width="420" height="270" rx="4" fill="#1764b4"/>
+    <text x="24" y="44" fill="#fff" font-size="22" font-weight="600">Der Computer wurde durch</text>
+    <text x="24" y="72" fill="#fff" font-size="22" font-weight="600">Windows geschützt</text>
+    <text x="24" y="112" fill="#dbe9f7" font-size="14">App:  MyAi-Helfer.exe</text>
+    <text x="24" y="134" fill="#dbe9f7" font-size="14">Herausgeber:  Unbekannter Herausgeber</text>
+    <rect x="160" y="222" width="122" height="32" fill="#e6e6e6"/>
+    <rect x="156" y="218" width="130" height="40" fill="none" stroke="#ffbe78" stroke-width="3"/>
+    <text x="221" y="243" fill="#111" font-size="14" text-anchor="middle">Trotzdem ausführen</text>
+    <rect x="296" y="222" width="104" height="32" fill="#e6e6e6"/>
+    <text x="348" y="243" fill="#111" font-size="14" text-anchor="middle">Nicht ausführen</text>
+  </g>
+  <text x="720" y="336" fill="#ffbe78" font-size="18" font-weight="600" text-anchor="middle">2. „Trotzdem ausführen“ klicken</text>
+</svg>

@@ -14,12 +14,14 @@
     "test": "node --test",
     "check": "node build.mjs --check",
     "pictures": "node scripts/pictures.mjs",
-    "helfer": "node helper/main.js"
+    "helfer": "node helper/dev.js",
+    "helfer:bauen": "node helper/build.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/instrument-sans": "^5.2.5",
     "@fontsource/michroma": "^5.2.5",
     "esbuild": "^0.25.0",
+    "postject": "1.0.0-alpha.6",
     "puppeteer-core": "^26.3.0"
   },
   "dependencies": {
