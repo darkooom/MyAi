@@ -1,5 +1,6 @@
 import { Net } from "./brain/net.js";
 import { LEAST } from "./brain/lesson.js";
+import { passages } from "./brain/memory.js";
 import { recognise, reply, why } from "./brain/use.js";
 import { tidy, write } from "./brain/write.js";
 import { firing, wiring } from "./brain/wiring.js";
@@ -7,6 +8,7 @@ import { createBeing } from "./being/being.js";
 import de from "./lang/de.js";
 import en from "./lang/en.js";
 import { samples } from "./samples.js";
+import { teachMe } from "./screens/me.js";
 import { shell } from "./shell.js";
 import { createCamera, drawPad, readPhoto, thumb } from "./ui/eyes.js";
 import { download, h, pickFile } from "./ui/dom.js";
@@ -17,7 +19,7 @@ import { all, fromFile, remove, save, toFile } from "./ui/store.js";
 const core = document.currentScript?.textContent ?? document.getElementById("core").textContent;
 const $ = (id) => document.getElementById(id);
 const app = $("app");
-const FORM = { talk: "voice", see: "eye", write: "script" };
+const FORM = { talk: "voice", see: "eye", write: "script", me: "voice" };
 
 /* --------------------------------------------------------------- language */
 const remember = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { /* private windows */ } return null; };
@@ -114,7 +116,8 @@ function keep(now = false) {
 }
 const fresh = (kind) => ({
   id: crypto.randomUUID(), kind, name: t(`names.${kind}`), net: null, letters: null, result: null, stale: false,
-  ...(kind === "talk" ? { topics: [blankTopic(), blankTopic()] } : kind === "see" ? { drawing: false, things: [blankThing(), blankThing()] } : { text: "" }),
+  ...(kind === "talk" ? { topics: [blankTopic(), blankTopic()] } : kind === "see" ? { drawing: false, things: [blankThing(), blankThing()] }
+    : kind === "me" ? { entries: [], feedback: [], open: [], asked: 0, history: [] } : { text: "" }),
 });
 const blankTopic = () => ({ title: "", phrases: [], answer: "" });
 const blankThing = () => ({ name: "", pictures: [] });
@@ -124,7 +127,9 @@ function open(it) {
   if (net && !ai.stale) alive(); else teach();
 }
 function changed() { if (ai.net) ai.stale = true; keep(); }
-const labels = () => (ai.kind === "talk" ? ai.topics.map(topicName) : ai.kind === "see" ? ai.things.map(thingName) : (ai.letters ?? []).slice(0, 24).map((c) => (c.trim() ? c : "")));
+const labels = () => (ai.kind === "talk" ? ai.topics.map(topicName) : ai.kind === "see" ? ai.things.map(thingName) : ai.kind === "me" ? passages(ai).map((p) => p.title || t("me.notes.unnamed")) : (ai.letters ?? []).slice(0, 24).map((c) => (c.trim() ? c : "")));
+/** Talk and see answer with one of a few classes, and those classes float on the being. Write and me do not. */
+const sorts = (kind) => kind === "talk" || kind === "see";
 const topicName = (topic, i) => topic.title.trim() || topic.phrases[0] || t("talk.unnamed", { n: i + 1 });
 const thingName = (thing, i) => thing.name.trim() || t("see.unnamed", { n: i + 1 });
 
@@ -134,11 +139,11 @@ async function home() {
   net = null;
   const choice = (kind) => {
     const [name, text] = t(`kinds.${kind}`);
-    const look = () => { being?.become(FORM[kind]); being?.set({ chaos: 0.02, heat: 0.75, voice: kind === "talk" ? 0.35 : 0 }); say(t(`say.${kind}`)); note({ talk: 0, see: 2, write: 4 }[kind]); };
+    const look = () => { being?.become(FORM[kind]); being?.set({ chaos: 0.02, heat: 0.75, voice: kind === "talk" ? 0.35 : 0 }); say(t(`say.${kind}`)); note({ talk: 0, see: 2, write: 4, me: 5 }[kind]); };
     return h("button", { class: "choice", onpointerenter: look, onfocus: look, onclick: () => { ai = fresh(kind); teach(); } }, h("b", {}, name), h("span", {}, text));
   };
   const rest = () => { being?.become("dust"); being?.set({ chaos: 0.2, heat: 0.06, voice: 0, show: 0 }); say(t("say.home")); };
-  const list = h("div", { class: "choices", onpointerleave: rest }, choice("talk"), choice("see"), choice("write"));
+  const list = h("div", { class: "choices", onpointerleave: rest }, choice("talk"), choice("see"), choice("write"), choice("me"));
   const mine = h("section", { class: "shelf" });
   show("home", home, h("div", { class: "poster" },
     title(t("tagline")), h("p", { class: "lead" }, t("intro")),
@@ -166,6 +171,7 @@ async function load() {
 /** What is still missing, in words. Null means the lesson can begin. */
 function missing() {
   if (ai.kind === "write") { const n = tidy(ai.text).length; return n < LEAST.letters ? t("need.letters", { n: number(LEAST.letters - n) }) : null; }
+  if (ai.kind === "me") { const n = LEAST.passages - passages(ai).length; return n > 0 ? t(n === 1 ? "need.passages1" : "need.passages", { n }) : null; }
   if (ai.kind === "talk") {
     const used = ai.topics.filter((x) => x.title.trim() || x.phrases.length || x.answer.trim());
     for (const x of used) {
@@ -184,7 +190,7 @@ function missing() {
   }
   return used.length < LEAST.things ? t("need.things") : null;
 }
-const bare = () => (ai.kind === "write" ? !ai.text.trim() : ai.kind === "talk" ? !ai.topics.some((x) => x.title || x.phrases.length || x.answer) : !ai.things.some((x) => x.name || x.pictures.length));
+const bare = () => (ai.kind === "write" ? !ai.text.trim() : ai.kind === "me" ? !ai.entries.length : ai.kind === "talk" ? !ai.topics.some((x) => x.title || x.phrases.length || x.answer) : !ai.things.some((x) => x.name || x.pictures.length));
 
 function teach() {
   being?.become(FORM[ai.kind]);
@@ -200,7 +206,8 @@ function teach() {
       h("label", { class: "field" }, h("span", {}, t("nameLabel")), h("input", { value: ai.name, maxLength: 40, oninput: (e) => { ai.name = e.target.value.trim() || t(`names.${ai.kind}`); changed(); } })),
       sample, body),
     h("footer", {}, go, ai.net ? h("button", { class: "quiet", onclick: () => alive() }, t("toTalk")) : null)));
-  ({ talk: teachTalk, see: teachSee, write: teachWrite })[ai.kind](body, touch);
+  const teachMine = () => teachMe(body, touch, { ai, t, say, h, number, pickFile, note, changed, train: () => go.click(), alive: () => alive() });
+  ({ talk: teachTalk, see: teachSee, write: teachWrite, me: teachMine })[ai.kind](body, touch);
   check();
 }
 
@@ -306,7 +313,7 @@ function teachWrite(body, touch) {
 function school(it, seconds, on) {
   const url = URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" }));
   const worker = new Worker(url);
-  const lessonFor = { kind: it.kind, drawing: it.drawing, text: it.text, topics: it.topics, things: it.things };
+  const lessonFor = { kind: it.kind, drawing: it.drawing, text: it.text, topics: it.topics, things: it.things, entries: it.entries, feedback: it.feedback };
   const stop = () => { worker.terminate(); URL.revokeObjectURL(url); };
   worker.onmessage = ({ data }) => { if (data.type === "done" || data.type === "failed") stop(); on(data); };
   worker.onerror = (e) => { e.preventDefault(); stop(); on({ type: "failed" }); };
@@ -316,6 +323,7 @@ function school(it, seconds, on) {
 const used = (it) => {
   if (it.kind === "talk") it.topics = it.topics.filter((x) => x.phrases.length);
   if (it.kind === "see") it.things = it.things.filter((x) => x.pictures.length);
+  if (it.kind === "me") it.entries = it.entries.filter((x) => x.title.trim() || x.text.trim());
   return it;
 };
 function graduate(data) {
@@ -326,7 +334,7 @@ function graduate(data) {
 
 function train() {
   used(ai);
-  const story = t(`train.story.${ai.kind === "write" ? "write" : "sort"}`);
+  const story = t(`train.story.${sorts(ai.kind) ? "sort" : ai.kind}`);
   const big = h("output", { class: "big" }, "0 %");
   const rounds = h("span", { class: "dim" }, t("train.rounds", { n: 0 }));
   const fill = h("i");
@@ -339,8 +347,9 @@ function train() {
     thought,
     h("div", { class: "reel" }, h("div", { class: "track", "aria-hidden": "true" }, fill),
       h("button", { class: "second", onclick: () => run.hurry() }, t("train.forward")), h("button", { class: "quiet", onclick: () => teach() }, t("train.stop"))));
-  const tagged = ai.kind === "write" ? [] : labels();
-  being?.results(ai.kind === "write" ? 24 : tagged.length);
+  const titles = labels();
+  const tagged = sorts(ai.kind) ? titles : [];
+  being?.results(sorts(ai.kind) ? tagged.length : 24);
   being?.rest();
   being?.become("brain");
   being?.set({ chaos: 1.1, heat: 0.05, voice: 0, show: 0.9 });
@@ -359,7 +368,7 @@ function train() {
       const part = ai.kind === "write" ? [0, 0.004, 0.03, 0.12, 0.35, 0.85] : [0, 0.004, 0.025, 0.12, 0.35, 0.85];
       say(story[part.filter((x) => m.done >= x).length - 1]);
     } else if (m.type === "probe") {
-      const guess = labels()[m.guess] ?? t("train.other");
+      const guess = titles[m.guess] ?? t("train.other");
       const text = ai.kind === "write" ? m.text.replace(/\s+/g, " ") : m.picture ? t("train.sees", { name: guess }) : t("train.hears", { text: m.item, name: guess });
       thought.replaceChildren(...(m.picture ? [thumb(m.picture)] : []), h("p", { class: m.guess === m.label ? "" : "off" }, text));
       thought.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
@@ -392,9 +401,9 @@ function learnMore() {
 
 /* ------------------------------------------------------------------ alive */
 function settle() {
-  const tagged = ai.kind === "write" ? [] : labels();
-  being?.results(ai.kind === "write" ? 24 : tagged.length);
-  being?.wiring(wiring(net, ai.kind === "write" ? 24 : tagged.length));
+  const tagged = sorts(ai.kind) ? labels() : [];
+  being?.results(sorts(ai.kind) ? tagged.length : 24);
+  being?.wiring(wiring(net, sorts(ai.kind) ? tagged.length : 24));
   being?.become("brain");
   being?.set({ chaos: 0.02, heat: 0.95, voice: 0, show: 0.75 });
   tension(0.3);
@@ -404,6 +413,8 @@ function think(result) { being?.think(firing(net), result); lit = result; }
 
 function alive(justLearnt = false) {
   if (!net) { teach(); return; }
+  // Asking her questions comes with the next step; until then she stays on the feeding screen.
+  if (ai.kind === "me") { teach(); if (justLearnt && ai.result) say(t(ai.result.right / ai.result.of < 0.8 ? "done.examLow" : "done.exam", ai.result)); return; }
   const body = h("div", { class: "body" });
   const panel = h("div", { class: "panel" },
     h("div", { class: "scroll" }, title(ai.name), ai.stale ? h("p", { class: "note" }, t("try.stale")) : null, body),

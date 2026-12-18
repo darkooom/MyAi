@@ -98,6 +98,20 @@ textarea { height: auto; padding: 10px 14px; resize: vertical; display: block; }
 .pad { width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .hint { position: absolute; color: #8fa3a3; pointer-events: none; }
 .pictures { display: flex; flex-wrap: wrap; gap: 5px; } .pictures:empty { display: none; }
+.card > header, .path > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.card > header + .dim { margin-top: -8px; }
+.path { display: grid; gap: 10px; }
+.path ol { display: grid; gap: 2px; margin: 0 -10px; }
+.path li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; padding: 8px 10px; border-radius: 10px; }
+.path li div { display: grid; } .path li div span { color: var(--dim); font-size: 15px; } .path b { font-weight: 600; }
+.path .next { background: #ffffff0a; }
+.path .done b, .path .soon b { color: var(--dim); }
+.mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 650; background: var(--raised); color: var(--dim); }
+.path .done .mark { background: var(--lamp); color: var(--lamp-ink); } .path .next .mark { box-shadow: inset 0 0 0 2px var(--lamp); color: var(--ink); }
+.path em { justify-self: start; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--lamp); }
+.stack { display: grid; gap: 10px; } .stack:empty { display: none; }
+.entry { display: grid; gap: 12px; padding: 14px; background: #0916199c; border-radius: 10px; }
+.files { display: grid; gap: 6px; } .files li { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; overflow-wrap: anywhere; } .files li > span:first-child { flex: 1; min-width: 12ch; }
 .pictures button { display: block; padding: 0; min-height: 0; border-radius: 6px; overflow: hidden; } .pictures canvas { display: block; width: 44px; height: 44px; } .pictures button:hover { opacity: .5; }
 
 .credits { position: absolute; left: 5vw; bottom: calc(12vh + 30px); display: grid; gap: 4px; max-width: 260px; }

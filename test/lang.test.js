@@ -13,3 +13,8 @@ const flat = (value, path = "") =>
 test("both languages have the same texts with the same blanks", () => {
   assert.deepEqual(flat(de).sort(), flat(en).sort());
 });
+
+test("the questions about you are fifteen in both languages", () => {
+  assert.equal(de.me.about.questions.length, 15);
+  assert.equal(en.me.about.questions.length, 15);
+});
