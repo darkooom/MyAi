@@ -126,7 +126,7 @@ export function teachMe(body, touch, ctx) {
     say(t("me.files.reading", { name }));
     const r = await ctx.helper.post("/api/pdf", file, "application/pdf");
     if (r.offline) { say(t("web.offline"), "bad"); return null; }
-    if (!r.ok) { say(t(r.status === 413 ? "me.files.pdfBig" : "me.files.pdfBad", { name }), "bad"); return null; }
+    if (!r.ok) { say(t(r.status === 413 ? "me.files.pdfBig" : r.status === 429 ? "web.busy" : "me.files.pdfBad", { name }), "bad"); return null; }
     return r.data.text;
   }
   async function addFiles() {

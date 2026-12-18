@@ -17,6 +17,20 @@ export const AGENT = `MyAi/${VERSION} (+https://github.com/darkooom/MyAi)`;
 export const LIMITS = { gap: 1000, timeout: 15_000, most: 2_000_000, hops: 5, delay: 30_000, robots: 500_000, keep: 3_600_000 };
 const TEXT = ["text/html", "application/xhtml+xml", "text/plain"];
 
+/** The 16 bytes of an IPv6 address, in any way it may be written. */
+function bytes6(address) {
+  let text = address.toLowerCase().replace(/%.*$/, "");
+  const tail = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (tail) { const [a, b, c, d] = tail[1].split(".").map(Number); text = `${text.slice(0, -tail[1].length)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`; }
+  const [head, rest = null] = text.split("::");
+  const left = head ? head.split(":") : [];
+  const right = rest === null ? [] : rest ? rest.split(":") : [];
+  const groups = rest === null ? left : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  const out = [];
+  for (const g of groups) { const n = parseInt(g || "0", 16); out.push(n >> 8, n & 255); }
+  return out;
+}
+
 /** Addresses that lead into this computer or the home network, or nowhere useful. */
 export function home(address) {
   if (isIP(address) === 4) {
@@ -24,11 +38,19 @@ export function home(address) {
     return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19));
   }
-  const v6 = address.toLowerCase();
-  const mapped = v6.match(/^(?:0*:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return home(mapped[1]);
-  if (v6 === "::" || v6 === "::1") return true;
-  return /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6) || v6.startsWith("64:ff9b:");
+  if (isIP(address) !== 6) return true;
+  const b = bytes6(address);
+  if (b.length !== 16) return true;
+  const v4 = (at) => b.slice(at, at + 4).join(".");
+  const zero = (from, to) => b.slice(from, to).every((x) => x === 0);
+  // IPv4 inside IPv6: mapped (::ffff:a.b.c.d), compatible (::a.b.c.d), NAT64 (64:ff9b::/96), 6to4 (2002::/16).
+  if (zero(0, 10) && b[10] === 255 && b[11] === 255) return home(v4(12));
+  if (zero(0, 12)) return true; // ::, ::1 and the old compatible form
+  if (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b) return home(v4(12));
+  if (b[0] === 0x20 && b[1] === 0x02) return home(v4(2));
+  // Teredo (2001:0::/32) hides its target; only global unicast (2000::/3) is the open internet.
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0 && b[3] === 0) return true;
+  return (b[0] & 0xe0) !== 0x20;
 }
 
 const sleep = (ms, signal) => new Promise((done, fail) => {
@@ -107,7 +129,10 @@ export function createFetcher({ homeNet = false, ...limits } = {}) {
         stream.on("error", () => done({ skipped: "error" }));
         res.on("error", () => done({ skipped: "error" }));
       });
-      req.setTimeout(L.timeout, () => { req.destroy(); done({ skipped: "timeout" }); });
+      // A whole answer within the time limit: a page that drips one byte at a time does not hold a job.
+      const deadline = setTimeout(() => { req.destroy(); done({ skipped: "timeout" }); }, L.timeout);
+      deadline.unref?.();
+      req.on("close", () => clearTimeout(deadline));
       req.on("error", (e) => done({ skipped: signal?.aborted ? "stopped" : e.code === "ECONNRESET" && req.destroyed ? "timeout" : "error" }));
       req.end();
     });

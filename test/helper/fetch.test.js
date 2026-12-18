@@ -27,7 +27,9 @@ test("robots.txt: a group for MyAi comes before the one for everybody", () => {
 
 test("the home network is never asked", () => {
   for (const a of ["127.0.0.1", "10.1.2.3", "192.168.0.1", "172.20.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.1"]) assert.equal(home(a), true, a);
-  for (const a of ["93.184.216.34", "172.32.0.1", "2a00:1450:4001::1", "8.8.8.8"]) assert.equal(home(a), false, a);
+  // IPv4 hidden in IPv6, as the address parser writes it.
+  for (const a of ["::ffff:7f00:1", "::ffff:c0a8:101", "::7f00:1", "2002:7f00:1::", "2002:c0a8:101::1", "64:ff9b::a00:1", "2001:0:4136:e378::1", "fec0::1", "::", "0:0:0:0:0:0:0:1"]) assert.equal(home(a), true, a);
+  for (const a of ["93.184.216.34", "172.32.0.1", "2a00:1450:4001::1", "8.8.8.8", "::ffff:5db8:d822", "2002:5db8:d822::1"]) assert.equal(home(a), false, a);
 });
 
 test("asks nicely: one second between pages of one host", async () => {
@@ -58,6 +60,8 @@ test("follows no redirect into a forbidden place", async () => {
     assert.equal((await strict.get(`${s.url}/home`)).skipped, "private");
     assert.equal((await strict.get("http://localhost:9/")).skipped, "private");
     assert.equal((await strict.get("http://[::1]:9/")).skipped, "private");
+    for (const sneaky of ["http://[::ffff:127.0.0.1]:9/", "http://[::127.0.0.1]:9/", "http://[::ffff:192.168.1.1]/", "http://2130706433:9/", "http://0x7f.1:9/"])
+      assert.equal((await strict.get(sneaky)).skipped, "private", sneaky);
   } finally { await s.close(); }
 });
 

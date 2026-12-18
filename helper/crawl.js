@@ -5,7 +5,7 @@
  */
 import { read } from "./extract.js";
 
-export const CRAWL = { most: 500, usual: 50, least: 200 };
+export const CRAWL = { most: 500, usual: 50, least: 200, bytes: 40_000_000 };
 
 const TRACKING = /^(utm_\w+|fbclid|gclid|mc_eid|sessionid|phpsessid|jsessionid|sid)$/i;
 
@@ -54,7 +54,12 @@ export function crawl(fetcher, { url, whole, most }) {
       // A redirect may lead away from the site: then the page is not hers to keep.
       if (whole && !belongs(res.url) && res.url !== next) { job.skipped++; continue; }
       const page = read(res);
-      if (page.text.length >= CRAWL.least) job.pages.push({ url: res.url, title: page.title || new URL(res.url).hostname, text: page.text, at: Date.now() });
+      if (page.text.length >= CRAWL.least) {
+        // Held in memory until the page takes it: never more than 40 MB of text per job.
+        job.bytes = (job.bytes ?? 0) + page.text.length * 2;
+        if (job.bytes > CRAWL.bytes) break;
+        job.pages.push({ url: res.url, title: page.title || new URL(res.url).hostname, text: page.text, at: Date.now() });
+      }
       if (!whole) continue;
       for (const link of page.links) {
         let n;

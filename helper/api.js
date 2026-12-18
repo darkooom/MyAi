@@ -17,6 +17,7 @@ export const check = { web };
  * @param fetcher, jobs, wiki: given by tests; one of each per helper, so all jobs share the pauses per host
  */
 export function routes({ homeNet = false, fetcher = createFetcher({ homeNet }), jobs = createJobs(), wiki = wikipedia } = {}) {
+  let reading = 0;
   const after = (url) => Number.parseInt(url.searchParams.get("after") ?? "0", 10) || 0;
   return [
     {
@@ -41,7 +42,10 @@ export function routes({ homeNet = false, fetcher = createFetcher({ homeNet }), 
       method: "POST", path: /^\/api\/pdf$/, run: async ({ req }) => {
         if (!String(req.headers["content-type"] ?? "").startsWith("application/pdf")) throw new Refusal(415, "type");
         if (Number(req.headers["content-length"]) > PDF.bytes) throw new Refusal(413, "size");
-        return readPdf(await body(req, PDF.bytes));
+        // At most two PDFs at once: each may be 50 MB in memory.
+        if (reading >= 2) throw new Refusal(429, "busy");
+        reading++;
+        try { return await readPdf(await body(req, PDF.bytes)); } finally { reading--; }
       },
     },
     { method: "GET", path: /^\/api\/(?:crawl|learn)\/([0-9a-f]{16})$/, run: ({ match, url }) => jobs.look(match[1], after(url)) },
