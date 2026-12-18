@@ -1,6 +1,10 @@
-/** "Meine KI": where she gets to know you, with a path that always shows the next step. */
+/** "Meine KI": where she gets to know you, with a path that always shows the next step, and where you ask her. */
+import { ask, nearest } from "../brain/recall.js";
 
-const MOST = { entries: 2000, text: 20_000, file: 400_000 };
+const MOST = { entries: 2000, text: 20_000, file: 400_000, open: 200, feedback: 2000 };
+
+/** An id no entry of hers has yet. */
+const freshId = (ai) => { let id; do id = crypto.randomUUID().slice(0, 8); while (ai.entries.some((e) => e.id === id)); return id; };
 
 /** Same text, calmer spaces: no runs of blanks, at most one empty line in a row. */
 const tidy = (text) => text.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -48,7 +52,7 @@ export function teachMe(body, touch, ctx) {
   const answered = () => ai.entries.filter((e) => e.type === "about" && e.text.trim()).length;
   const written = () => ai.entries.filter((e) => e.type !== "about" && e.text.trim()).length;
   const edit = () => { touch(); drawPath(); };
-  const fresh = () => { let id; do id = crypto.randomUUID().slice(0, 8); while (ai.entries.some((e) => e.id === id)); return id; };
+  const fresh = () => freshId(ai);
   const full = () => ai.entries.length >= MOST.entries;
   const tellFull = () => say(t("me.full", { n: number(MOST.entries) }), "bad");
   // A correction that points at a deleted entry would only teach her a dead end.
@@ -172,4 +176,129 @@ export function teachMe(body, touch, ctx) {
 
   drawPath(); drawOpen(); drawAbout(); drawNotes(); drawFiles();
   body.replaceChildren(path, asks, about, notes, files);
+}
+
+/**
+ * Asking her: every answer names where it comes from, "I don't know" puts the
+ * question on her list of open questions, and a correction teaches her at once.
+ * @param ctx { ai, net (current, read on every question), t, say, h, number, note, think, readOut, learnMore, keep, grown, wide, lang }
+ */
+export function aliveMe(body, panel, ctx) {
+  const { ai, t, say, h, number, note, think, readOut, learnMore, keep, grown, wide, lang } = ctx;
+  const log = h("ol", { class: "chat", "aria-live": "polite" });
+  const input = h("input", { placeholder: t("try.ask", { name: ai.name }), "aria-label": t("try.ask", { name: ai.name }), maxLength: 300, autocomplete: "off" });
+  let aloud = false;
+  let busy = false;
+  const down = () => { const s = panel.querySelector(".scroll"); s.scrollTo({ top: s.scrollHeight, behavior: "smooth" }); };
+  const day = (id) => { const e = ai.entries.find((x) => x.id === id); return e ? new Date(e.added).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") : ""; };
+  const source = (b) => t("me.chat.source", { title: b.title || t("me.notes.unnamed"), date: day(b.entry) });
+  const find = (b, cls = "") => h("div", { class: `find ${cls}`.trim() }, h("p", {}, b.sentences.join(" ")), h("p", { class: "dim" }, source(b)));
+
+  // One answer per question: a new word about it replaces the old one.
+  const told = (q, entry) => {
+    if (ai.feedback.some((f) => f.q === q && f.entry === entry)) return;
+    ai.feedback = [...ai.feedback.filter((f) => f.q !== q), { q, entry }].slice(-MOST.feedback);
+  };
+  const park = (q) => {
+    const same = (x) => x.toLowerCase() === q.toLowerCase();
+    if (!ai.open.some(same)) ai.open = [...ai.open, q].slice(-MOST.open);
+  };
+
+  /** A short lesson, then the same question again, so she shows what she learnt. */
+  async function relearn(q, at) {
+    busy = true;
+    at.replaceChildren(h("p", { class: "dim" }, t("say.learning")));
+    const ok = await learnMore();
+    busy = false;
+    at.remove();
+    if (ok && log.isConnected) { say(grown()); answer(q, true); }
+  }
+
+  /** She writes the answer down as a note with the question as its title. */
+  function typeIt(q, at) {
+    const text = h("textarea", { rows: 3, maxLength: MOST.text, "aria-label": t("me.chat.typeLabel") });
+    at.replaceChildren(
+      h("label", { class: "field" }, h("span", {}, t("me.chat.typeLabel")), text),
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => {
+        const said = text.value.trim();
+        if (busy) return;
+        if (!said) { text.focus(); return; }
+        if (ai.entries.length >= MOST.entries) { say(t("me.full", { n: number(MOST.entries) }), "bad"); return; }
+        const id = freshId(ai);
+        ai.entries.push({ id, type: "note", title: q.slice(0, 200), text: said.slice(0, MOST.text), source: "", added: Date.now() });
+        told(q, id);
+        ai.open = ai.open.filter((x) => x.toLowerCase() !== q.toLowerCase());
+        // Until the lesson is over, the net does not know the new note.
+        ai.stale = true;
+        keep();
+        void relearn(q, at);
+      } }, t("me.chat.teach"))));
+    text.focus();
+    down();
+  }
+
+  /** "Stimmt nicht": where the right answer is, among the nearest entries, or typed in. */
+  function wrong(q, item, wrongEntry) {
+    const at = h("div", { class: "fix" });
+    const near = nearest(ctx.net, ai, q, 6).filter((b) => b.entry !== wrongEntry).slice(0, 5);
+    at.append(
+      h("p", {}, t(near.length ? "me.chat.where" : "me.chat.whereNone")),
+      h("div", { class: "stack" }, near.map((b) => h("button", { class: "second pick", onclick: () => {
+        if (busy) return;
+        told(q, b.entry);
+        keep();
+        void relearn(q, at);
+      } }, h("b", {}, b.title || t("me.notes.unnamed")), h("span", {}, b.sentences.join(" "))))),
+      h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => typeIt(q, at) }, t("me.chat.type"))));
+    item.append(at);
+    down();
+  }
+
+  /** `again`: asked once more by her after a lesson, which is no new question of yours. */
+  function answer(q, again = false) {
+    hints.remove();
+    if (!again) ai.asked += 1;
+    const { known, best } = ask(ctx.net, ai, q);
+    think(null);
+    note(known ? 4 : 0);
+    const item = h("li", { class: known ? "" : "lost" });
+    if (known) {
+      const said = best[0].sentences.join(" ");
+      const more = best.slice(1);
+      const extra = h("div", { class: "stack", hidden: true }, more.map((b) => find(b, "more")));
+      const open = more.length ? h("button", { class: "quiet", "aria-expanded": "false", onclick: () => {
+        extra.hidden = !extra.hidden;
+        open.setAttribute("aria-expanded", String(!extra.hidden));
+        open.textContent = t(extra.hidden ? "me.chat.more" : "me.chat.less");
+      } }, t("me.chat.more")) : null;
+      const right = h("button", { class: "second", onclick: () => {
+        told(q, best[0].entry);
+        keep();
+        verdict.replaceChildren(h("span", { class: "dim" }, t("me.chat.noted")));
+      } }, t("me.chat.right"));
+      const no = h("button", { class: "quiet", onclick: () => { if (busy) return; verdict.remove(); wrong(q, item, best[0].entry); } }, t("try.wrong"));
+      const verdict = h("div", { class: "row" }, right, no);
+      item.append(h("p", {}, said), h("p", { class: "dim" }, source(best[0])), open ? h("div", { class: "row" }, open) : null, extra, verdict);
+      if (aloud) readOut(said);
+    } else {
+      park(q);
+      const at = h("div", { class: "fix" });
+      const teachIt = h("button", { class: "second", onclick: () => { if (!busy) typeIt(q, at); } }, t("try.teachIt"));
+      at.append(h("div", { class: "row" }, teachIt));
+      item.append(h("p", {}, t("me.chat.unknown")), h("p", { class: "dim" }, t("me.chat.parked")), at);
+      if (aloud) readOut(t("me.chat.unknown"));
+    }
+    keep();
+    log.append(item);
+    down();
+  }
+
+  const asking = (q) => { if (busy) return; log.append(h("li", { class: "you" }, h("p", {}, q))); answer(q); };
+  const form = h("form", { class: "join ask", onsubmit: (e) => { e.preventDefault(); const q = input.value.trim(); if (!q || busy) return; input.value = ""; asking(q); } }, input, h("button", { class: "main" }, t("try.send")));
+  // Her own questions about you make the first ones easy to try.
+  const hints = h("div", { class: "row" }, ai.entries.filter((e) => e.type === "about" && e.text.trim()).slice(0, 3).map((e) => h("button", { class: "second", onclick: () => asking(e.title) }, e.title)));
+  body.append(log, hints);
+  const local = globalThis.speechSynthesis ? h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => { aloud = e.target.checked; if (!aloud) speechSynthesis.cancel(); else speechSynthesis.getVoices(); } }), t("try.readOut")) : null;
+  panel.querySelector("footer").before(h("div", { class: "dock" }, form, local));
+  if (wide()) input.focus({ preventScroll: true });
 }

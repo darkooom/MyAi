@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { LEAST, lesson } from "../src/brain/lesson.js";
 import { index, passages, search } from "../src/brain/memory.js";
 import { Net } from "../src/brain/net.js";
-import { ask } from "../src/brain/recall.js";
+import { ask, coverage, nearest } from "../src/brain/recall.js";
 import { samples } from "../src/samples.js";
 
 const entry = (id, title, text, added = 1, type = "note") => ({ id, type, title, text, source: "", added });
@@ -216,4 +216,36 @@ test("remembering: a huge file still trains in the same number of steps", () => 
   const l = lesson(ai);
   assert.equal(l.steps, 1500);
   for (let i = 0; i < 50; i++) assert.ok(Number.isFinite(l.step(i)));
+});
+
+test("coverage grows when you teach more", () => {
+  const { ai, net } = remember("de");
+  const before = coverage(net, ai);
+  assert.equal(before.of, ai.entries.length);
+  const more = [
+    ["Segeln", "Jeden August segle ich mit meinem Bruder auf dem Bodensee."],
+    ["Lieblingsbuch", "Mein liebstes Buch ist Momo von Michael Ende, ich lese es jedes Jahr."],
+    ["Fahrrad", "Mein rotes Rennrad heißt Blitz und steht im Keller neben der Werkbank."],
+    ["Nachbarin", "Unsere Nachbarin Frau Huber gießt die Tomaten, wenn wir verreist sind."],
+    ["Schach", "Donnerstags spiele ich Schach im Café am Marktplatz gegen meinen alten Lehrer."],
+  ].map(([title, text], i) => entry(`m${i}`, title, text, 2));
+  const grown = { ...ai, entries: [...ai.entries, ...more] };
+  const l = lesson(grown);
+  for (let i = 0; i < l.steps; i++) l.step(i);
+  const after = coverage(Net.unpack(l.net.pack()), grown);
+  assert.ok(after.of > before.of, `${after.of} of, before ${before.of}`);
+  assert.ok(after.right >= before.right, `${after.right} right, before ${before.right}`);
+});
+
+test("remembering: offers the nearest entries to pick the right one from", () => {
+  const { ai, net } = remember("de");
+  const q = REWORDED.de[0][0];
+  const list = nearest(net, ai, q);
+  assert.equal(list.length, 5);
+  assert.equal(new Set(list.map((n) => n.entry)).size, 5, "one find per entry");
+  assert.equal(list[0].entry, ask(net, ai, q).best[0].entry, "the answer comes first");
+  for (const n of list) assert.ok(n.title !== undefined && n.sentences.length >= 1);
+  // Also for a question she cannot answer: then she has to be shown where it is.
+  assert.equal(nearest(net, ai, "Wie wird das Wetter morgen?").length, 5);
+  assert.equal(nearest(net, ai, "Wie wird das Wetter morgen?", 2).length, 2);
 });

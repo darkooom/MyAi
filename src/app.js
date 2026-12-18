@@ -8,7 +8,7 @@ import { createBeing } from "./being/being.js";
 import de from "./lang/de.js";
 import en from "./lang/en.js";
 import { samples } from "./samples.js";
-import { teachMe } from "./screens/me.js";
+import { aliveMe, teachMe } from "./screens/me.js";
 import { shell } from "./shell.js";
 import { createCamera, drawPad, readPhoto, thumb } from "./ui/eyes.js";
 import { download, h, pickFile } from "./ui/dom.js";
@@ -328,6 +328,8 @@ const used = (it) => {
 };
 function graduate(data) {
   Object.assign(ai, { net: data.net, letters: data.letters, result: data.result, stale: false });
+  // After every lesson, so she can show how far she has come.
+  if (ai.kind === "me" && data.coverage) ai.history = [...ai.history, { ...data.coverage, at: Date.now() }].slice(-200);
   net = Net.unpack(ai.net);
   return keep(true);
 }
@@ -392,7 +394,7 @@ function learnMore() {
     const run = school(it, null, async (m) => {
       if (m.type !== "step") leave = before;
       if (m.type === "step") being?.wiring(m.wiring);
-      else if (m.type === "done") { await graduate(m); settle(); say(t("try.learnt")); chord(); done(true); } else { say(t("say.failed"), "bad"); settle(); done(false); }
+      else if (m.type === "done") { await graduate(m); settle(); say(it.kind === "me" ? grown() : t("try.learnt")); chord(); done(true); } else { say(t("say.failed"), "bad"); settle(); done(false); }
     });
     // Leaving halfway keeps the new example, but the net does not know it yet.
     leave = () => { run.stop(); it.stale = true; void save(it).catch(() => {}); before(); };
@@ -410,11 +412,16 @@ function settle() {
   names(tagged);
 }
 function think(result) { being?.think(firing(net), result); lit = result; }
+/** How many questions about you she can answer now, and how many before the last lesson. */
+function grown() {
+  const now = ai.history.at(-1);
+  const before = ai.history.at(-2);
+  if (!now) return t("try.learnt");
+  return t(before ? "me.chat.grew" : "me.chat.can", { now: number(now.right), of: number(now.of), before: before ? number(before.right) : "" });
+}
 
 function alive(justLearnt = false) {
   if (!net) { teach(); return; }
-  // Asking her questions comes with the next step; until then she stays on the feeding screen.
-  if (ai.kind === "me") { teach(); if (justLearnt && ai.result) say(t(ai.result.right / ai.result.of < 0.8 ? "done.examLow" : "done.exam", ai.result)); return; }
   const body = h("div", { class: "body" });
   const panel = h("div", { class: "panel" },
     h("div", { class: "scroll" }, title(ai.name), ai.stale ? h("p", { class: "note" }, t("try.stale")) : null, body),
@@ -422,8 +429,13 @@ function alive(justLearnt = false) {
   show("side", alive, panel);
   settle();
   const r = ai.result;
-  say(justLearnt && r ? t(r.right / r.of < 0.8 ? "done.examLow" : "done.exam", r) : t("say.hello"));
-  ({ talk: aliveTalk, see: aliveSee, write: aliveWrite })[ai.kind](body, panel);
+  say(justLearnt && ai.kind === "me" ? grown() : justLearnt && r ? t(r.right / r.of < 0.8 ? "done.examLow" : "done.exam", r) : t("say.hello"));
+  const aliveMine = () => {
+    // A getter: a lesson in between brings a new net, and the chat must ask that one.
+    aliveMe(body, panel, { ai, t, say, h, number, note, think, readOut, learnMore, keep, grown, wide, lang, get net() { return net; } });
+    leave = () => globalThis.speechSynthesis?.cancel();
+  };
+  ({ talk: aliveTalk, see: aliveSee, write: aliveWrite, me: aliveMine })[ai.kind](body, panel);
 }
 
 function readOut(text) {
@@ -577,7 +589,7 @@ function share() {
   const box = (name, text, act) => h("section", {}, h("h3", {}, name), h("p", { class: "dim" }, text), h("button", { class: "second", onclick: act }, t("share.save")));
   const dialog = h("dialog", { onclose: () => dialog.remove(), onclick: (e) => e.target === dialog && dialog.close() }, h("div", {},
     h("h2", {}, t("share.title", { name: ai.name })),
-    box(t("share.page"), t(`share.pageText${{ talk: "Talk", see: "", write: "Write" }[ai.kind]}`), () => download(`${file}.html`, "text/html", shell({ title: ai.name, css: $("look").textContent, js: core, carried: toFile(ai, { memory: ai.kind === "talk" }) }))),
+    box(t("share.page"), t(`share.pageText${{ talk: "Talk", see: "", write: "Write", me: "Me" }[ai.kind]}`), () => (ai.kind !== "me" || confirm(t("share.pageAskMe"))) && download(`${file}.html`, "text/html", shell({ title: ai.name, css: $("look").textContent, js: core, carried: toFile(ai, { memory: ai.kind === "talk" }) }))),
     box(t("share.file"), t("share.fileText"), () => download(`${file}.myai.json`, "application/json", toFile(ai))),
     h("button", { class: "quiet", onclick: () => dialog.close() }, t("share.close"))));
   document.body.append(dialog);

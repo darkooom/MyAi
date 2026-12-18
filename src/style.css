@@ -130,6 +130,9 @@ textarea { height: auto; padding: 10px 14px; resize: vertical; display: block; }
 .chat .lost > p { color: #bcd3d8; }
 .chat .row { margin-top: 4px; justify-content: space-between; }
 .fix { display: grid; gap: 10px; margin-top: 12px; } .fix .row { justify-content: flex-start; }
+.chat > li > p.dim { font-size: 15px; }
+.chat .find { display: grid; gap: 4px; padding-left: 12px; border-left: 2px solid #ffffff24; } .chat .find p:first-child { font-size: 17px; line-height: 1.4; }
+.chat .pick { display: grid; gap: 2px; justify-items: start; text-align: left; } .chat .pick span { color: var(--dim); font-weight: 400; font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; } input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--lamp); }
 .ask { flex: 1 1 100%; }
 .verdict { font-size: 24px; font-weight: 600; text-align: center; margin: 16px 0; min-height: 36px; }

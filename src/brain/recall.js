@@ -128,13 +128,10 @@ function pick(text, question) {
   return best.sort((a, b) => a.at - b.at).map((s) => all[s.at]);
 }
 
-export function ask(net, ai, question, ready = prepare(net, ai)) {
-  const { list, ix, vecs } = ready;
-  const none = { known: false, sure: 0, best: [] };
-  // Filler words alone ask nothing, and an empty net output would still look like something.
-  const telling = asked(question);
-  if (!list.length || !telling.length) return none;
-  const keyword = new Map(keywords(ix, telling).map((h) => [h.at, h.score]));
+/** Passages by how well they fit, best first, with the corrections the question resembles. */
+function rank(telling, question, ready) {
+  const { ix, vecs } = ready;
+  const keyword = new Map(telling.length ? keywords(ix, telling).map((h) => [h.at, h.score]) : []);
   // A question like one the user corrected leads to the entry they chose, and
   // only that one: a correction is no general licence to answer.
   const like = new Map();
@@ -144,8 +141,8 @@ export function ask(net, ai, question, ready = prepare(net, ai)) {
   }
   for (const [at, r] of like) keyword.set(at, Math.max(keyword.get(at) ?? 0, r));
   let mix;
-  if (net) {
-    const q = meaning(net, question);
+  if (ready.net) {
+    const q = meaning(ready.net, question);
     const cos = vecs.map((v) => dot(q, v));
     const closest = cos.map((c, at) => at).sort((a, b) => cos[b] - cos[a]).slice(0, TOP);
     const candidates = new Set([...keyword.keys(), ...closest]);
@@ -155,6 +152,28 @@ export function ask(net, ai, question, ready = prepare(net, ai)) {
     mix = [...keyword].map(([at, v]) => ({ at, v }));
   }
   mix.sort((a, b) => b.v - a.v || a.at - b.at);
+  return { mix, like };
+}
+
+/** One find per entry: three passages of the same note are not three sources. */
+function finds(mix, list, question, top) {
+  const best = [];
+  for (const { at } of mix) {
+    const p = list[at];
+    if (best.some((b) => b.entry === p.entry)) continue;
+    best.push({ entry: p.entry, title: p.title, sentences: pick(p.text, question) });
+    if (best.length === top) break;
+  }
+  return best;
+}
+
+export function ask(net, ai, question, ready = prepare(net, ai)) {
+  const { list } = ready;
+  const none = { known: false, sure: 0, best: [] };
+  // Filler words alone ask nothing, and an empty net output would still look like something.
+  const telling = asked(question);
+  if (!list.length || !telling.length) return none;
+  let { mix, like } = rank(telling, question, ready);
   // Known from the memory itself, or else only as the entry of a corrected question like it.
   if (share(telling, ready) < SHARE) {
     const entries = new Set([...like.keys()].map((at) => list[at].entry));
@@ -162,15 +181,17 @@ export function ask(net, ai, question, ready = prepare(net, ai)) {
   }
   const sure = mix[0]?.v ?? 0;
   if (!mix.length || sure < KNOW) return { ...none, sure };
-  // One find per entry: three passages of the same note are not three sources.
-  const best = [];
-  for (const { at } of mix) {
-    const p = list[at];
-    if (best.some((b) => b.entry === p.entry)) continue;
-    best.push({ entry: p.entry, title: p.title, sentences: pick(p.text, question) });
-    if (best.length === 3) break;
-  }
-  return { known: true, sure, best };
+  return { known: true, sure, best: finds(mix, list, question, 3) };
+}
+
+/**
+ * The entries nearest to a question, whether she knows the answer or not: the
+ * places to pick from when the user shows her where the right answer is.
+ */
+export function nearest(net, ai, question, top = 5) {
+  const ready = prepare(net, ai);
+  if (!ready.list.length) return [];
+  return finds(rank(asked(question), question, ready).mix, ready.list, question, top);
 }
 
 /** How many entries it can find again from their own check question. */

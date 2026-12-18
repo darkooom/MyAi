@@ -1,5 +1,6 @@
 /** Trains in the background, so the picture on screen never stutters. */
 import { lesson } from "./lesson.js";
+import { coverage } from "./recall.js";
 import { wiring } from "./wiring.js";
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -38,7 +39,9 @@ self.onmessage = async ({ data }) => {
       await wait(hurry ? 0 : 16);
     }
     tell(l.steps);
-    self.postMessage({ type: "done", net: l.net.pack(), letters: l.letters ?? null, result: l.result() });
+    // Measured here, so a large memory does not freeze the page after every lesson.
+    const covered = ai.kind === "me" ? coverage(l.net, ai) : null;
+    self.postMessage({ type: "done", net: l.net.pack(), letters: l.letters ?? null, result: l.result(), coverage: covered });
   } catch (error) {
     self.postMessage({ type: "failed", message: String(error?.message ?? error) });
   }
