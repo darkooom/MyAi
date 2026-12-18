@@ -3,6 +3,18 @@ import { ask, nearest } from "../brain/recall.js";
 
 const MOST = { entries: 2000, text: 20_000, file: 400_000, open: 200, feedback: 2000 };
 
+/**
+ * The text key and blanks for how far she has come: "before" only when the
+ * last lesson changed something, so she never boasts "41 now, 41 before".
+ */
+export function progress(history) {
+  const now = history.at(-1);
+  const before = history.at(-2);
+  if (!now) return null;
+  const moved = before && (before.right !== now.right || before.of !== now.of);
+  return { key: moved ? "me.chat.grew" : "me.chat.can", now: now.right, of: now.of, before: moved ? before.right : null };
+}
+
 /** An id no entry of hers has yet. */
 const freshId = (ai) => { let id; do id = crypto.randomUUID().slice(0, 8); while (ai.entries.some((e) => e.id === id)); return id; };
 

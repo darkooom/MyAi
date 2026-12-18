@@ -8,7 +8,7 @@ import { createBeing } from "./being/being.js";
 import de from "./lang/de.js";
 import en from "./lang/en.js";
 import { samples } from "./samples.js";
-import { aliveMe, teachMe } from "./screens/me.js";
+import { aliveMe, progress, teachMe } from "./screens/me.js";
 import { shell } from "./shell.js";
 import { createCamera, drawPad, readPhoto, thumb } from "./ui/eyes.js";
 import { download, h, pickFile } from "./ui/dom.js";
@@ -414,10 +414,9 @@ function settle() {
 function think(result) { being?.think(firing(net), result); lit = result; }
 /** How many questions about you she can answer now, and how many before the last lesson. */
 function grown() {
-  const now = ai.history.at(-1);
-  const before = ai.history.at(-2);
-  if (!now) return t("try.learnt");
-  return t(before ? "me.chat.grew" : "me.chat.can", { now: number(now.right), of: number(now.of), before: before ? number(before.right) : "" });
+  const p = progress(ai.history);
+  if (!p) return t("try.learnt");
+  return t(p.key, { now: number(p.now), of: number(p.of), before: p.before == null ? "" : number(p.before) });
 }
 
 function alive(justLearnt = false) {

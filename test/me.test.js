@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { pieces } from "../src/screens/me.js";
+import { pieces, progress } from "../src/screens/me.js";
 
 test("a long file is cut into pieces that each fit one entry", () => {
   const para = "Ein Satz über mich. ".repeat(40).trim();
@@ -22,4 +22,14 @@ test("text without any break is still cut, and nothing is lost", () => {
 
 test("a short text stays one piece", () => {
   assert.deepEqual(pieces("  Hallo.\n\n\n\nWelt.  "), ["Hallo.\n\nWelt."]);
+});
+
+test("she only says how many she knew before when the lesson changed it", () => {
+  const at = 1;
+  assert.equal(progress([]), null);
+  assert.deepEqual(progress([{ right: 40, of: 40, at }]), { key: "me.chat.can", now: 40, of: 40, before: null });
+  assert.deepEqual(progress([{ right: 40, of: 40, at }, { right: 41, of: 41, at }]), { key: "me.chat.grew", now: 41, of: 41, before: 40 });
+  assert.deepEqual(progress([{ right: 41, of: 41, at }, { right: 41, of: 41, at }]), { key: "me.chat.can", now: 41, of: 41, before: null });
+  // Same count, but more to know: that is a change worth naming.
+  assert.equal(progress([{ right: 30, of: 40, at }, { right: 30, of: 41, at }]).key, "me.chat.grew");
 });
