@@ -5,7 +5,7 @@ import { lesson } from "../src/brain/lesson.js";
 import { Net } from "../src/brain/net.js";
 import { samples } from "../src/samples.js";
 import { shell } from "../src/shell.js";
-import { fromFile, toFile } from "../src/ui/store.js";
+import { fromBackup, fromFile, toBackup, toFile } from "../src/ui/store.js";
 
 const trained = () => {
   const ai = { id: "1", net: null, letters: null, result: { right: 3, of: 5 }, stale: false, ...samples("en").talk };
@@ -37,7 +37,7 @@ const remembered = (lang = "de") => {
 test("a memory survives the trip through a file", () => {
   const ai = remembered();
   const file = JSON.parse(toFile(ai));
-  assert.equal(file.version, 2);
+  assert.equal(file.version, 3);
   const back = fromFile(toFile(ai));
   assert.equal(back.kind, "me");
   assert.deepEqual(back.entries, ai.entries);
@@ -89,7 +89,16 @@ test("memories that do not fit are refused", () => {
   const broken = (change) => { const file = JSON.parse(toFile(remembered())); change(file); return JSON.stringify(file); };
   const many = (n) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, type: "note", title: "t", text: "x", source: "", added: 1 }));
   for (const file of [
-    broken((f) => (f.ai.entries[0].type = "web")),
+    broken((f) => (f.ai.entries[0].type = "weird")),
+    broken((f) => Object.assign(f.ai.entries[0], { type: "web", source: "javascript:alert(1)" })),
+    broken((f) => Object.assign(f.ai.entries[0], { type: "web", source: "" })),
+    broken((f) => (f.ai.learn = { on: "yes", interests: [], sites: [], last: 0 })),
+    broken((f) => (f.ai.learn = { on: true, interests: [], sites: Array(21).fill("https://a.de/"), last: 0 })),
+    broken((f) => (f.ai.learn = { on: true, interests: ["x".repeat(101)], sites: [], last: 0 })),
+    broken((f) => (f.ai.learn = { on: true, interests: [], sites: ["file:///etc/passwd"], last: 0 })),
+    broken((f) => (f.ai.found = [{ id: "f", title: "t", text: "x", url: "javascript:alert(1)", query: "q", at: 1 }])),
+    broken((f) => (f.ai.found = Array.from({ length: 301 }, (_, i) => ({ id: `f${i}`, title: "t", text: "x", url: "https://a.de/", query: "q", at: 1 })))),
+    broken((f) => (f.ai.found = [{ id: "f", title: "t", text: "x", url: "https://a.de/", query: "q", at: 1 }, { id: "f", title: "t", text: "x", url: "https://a.de/", query: "q", at: 1 }])),
     broken((f) => (f.ai.entries[0].text = { toString: 1 })),
     broken((f) => (f.ai.entries[0].text = "x".repeat(20_001))),
     broken((f) => (f.ai.entries[0].added = "yesterday")),
@@ -117,4 +126,45 @@ test("a finished page cannot be broken by what someone taught", () => {
   const html = shell({ title: "</title><script>alert(1)</script>", css: "", js: "", carried: JSON.stringify("</script><script>alert(1)</script>") });
   assert.equal(html.match(/<script/g).length, 2);
   assert.match(html, /connect-src 'none'/);
+});
+
+/** She read a page, wants to learn by herself, and found something nobody has looked at yet. */
+const learning = () => {
+  const ai = remembered();
+  ai.entries = [...ai.entries, { id: "w1", type: "web", title: "Bernhardiner", text: "Der Bernhardiner ist eine Hunderasse.", source: "https://de.wikipedia.org/wiki/Bernhardiner?x=1&y=2", added: 1700000000000 }];
+  ai.learn = { on: true, interests: ["Hunde", "Kaffee"], sites: ["https://www.hundeschule.de/"], last: 1700000000000 };
+  ai.found = [{ id: "f1", title: "Kaffee", text: "Kaffee ist ein Getränk.", url: "https://de.wikipedia.org/wiki/Kaffee", query: "Wie trinke ich Kaffee?", at: 1700000000001 }];
+  return ai;
+};
+
+test("a memory that reads the web survives the trip through a file", () => {
+  const ai = learning();
+  const back = fromFile(toFile(ai));
+  assert.deepEqual(back.entries, ai.entries);
+  assert.deepEqual(back.learn, ai.learn);
+  assert.deepEqual(back.found, ai.found);
+});
+
+test("a memory from before she could read the web opens, and does not learn by herself", () => {
+  const file = JSON.parse(toFile(remembered()));
+  file.version = 2;
+  delete file.ai.learn;
+  delete file.ai.found;
+  const back = fromFile(JSON.stringify(file));
+  assert.deepEqual(back.learn, { on: false, interests: [], sites: [], last: 0 });
+  assert.deepEqual(back.found, []);
+});
+
+test("a backup brings every AI along, and leaves a broken one out whole", () => {
+  const ais = [learning(), trained(), { id: "2", net: null, letters: null, result: null, stale: false, ...samples("de").write }];
+  const file = JSON.parse(toBackup(ais));
+  assert.equal(file.format, "myai-backup");
+  file.ais[1].ai.net.rows.push(5); // the talking one is damaged on the way
+  const { ais: back, broken } = fromBackup(JSON.stringify(file));
+  assert.equal(broken, 1);
+  assert.deepEqual(back.map((a) => a.kind), ["me", "write"]);
+  assert.deepEqual(back[0].found, ais[0].found);
+  assert.ok(back.every((a, i) => a.id !== ais[i].id));
+  for (const bad of ["{", "{}", JSON.stringify({ format: "myai", version: 3, ai: {} }), JSON.stringify({ format: "myai-backup", version: 1, ais: Array(501).fill({}) })])
+    assert.throws(() => fromBackup(bad));
 });
