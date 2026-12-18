@@ -134,11 +134,15 @@ function remembering({ ai, seed, steps }) {
   const tokens = list.map((p) => p.index.split(/\s+/).filter(Boolean));
   const told = new Map();
   for (const { q, entry } of ai.feedback ?? []) told.set(entry, [...(told.get(entry) ?? []), q]);
+  // Every correction comes round again and again, however large the memory is.
+  const corrected = (ai.feedback ?? [])
+    .map(({ q, entry }) => ({ q, at: list.findIndex((p) => p.entry === entry) }))
+    .filter((f) => f.at >= 0);
 
   /** A question as someone might ask it about passage `at`. */
   const query = (at, r) => {
     const own = told.get(list[at].entry);
-    if (own && r.chance(0.25)) { const text = own[r.int(own.length)]; return { text, ...talk.encode(text) }; }
+    if (own && r.chance(0.5)) { const text = own[r.int(own.length)]; return { text, ...talk.encode(text) }; }
     let text;
     if (r.chance(0.5)) text = r.pick(parts[at]);
     else {
@@ -196,6 +200,12 @@ function remembering({ ai, seed, steps }) {
       if (!B) return 0;
       const batch = draw(B, r);
       const asks = batch.map((at) => query(at, r));
+      if (corrected.length) {
+        const { q, at } = corrected[i % corrected.length];
+        const k = Math.max(0, batch.indexOf(at));
+        batch[k] = at;
+        asks[k] = { text: q, ...talk.encode(q) };
+      }
       const q = asks.map(vec);
       const p = batch.map((at) => vec(coded[at]));
       // s_ij = 10 · q_i·p_j; loss = mean over i of −log softmax_j(s_ij)[i]

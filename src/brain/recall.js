@@ -44,8 +44,13 @@ function vector(net, text) {
 /** Everything ask() needs that does not depend on the question. */
 function prepare(net, ai) {
   const list = passages(ai);
-  const said = new Set(list.flatMap((p) => words(p.index)));
-  return { net, list, ix: index(list), said, all: [...said], seen: new Map(), vecs: net ? list.map((p) => vector(net, p.index)) : null };
+  // A question someone corrected is something the memory has been told, too.
+  const said = new Set([...list.flatMap((p) => words(p.index)), ...(ai.feedback ?? []).flatMap((f) => words(f.q))]);
+  // Corrections are filed with their entry, so the keyword side finds them as well.
+  const told = new Map();
+  for (const f of ai.feedback ?? []) told.set(f.entry, `${told.get(f.entry) ?? ""} ${f.q}`);
+  const keyed = list.map((p, at) => (told.has(p.entry) && list.findIndex((o) => o.entry === p.entry) === at ? { index: p.index + told.get(p.entry) } : p));
+  return { net, list, ix: index(keyed), said, all: [...said], seen: new Map(), vecs: net ? list.map((p) => vector(net, p.index)) : null };
 }
 
 /**
