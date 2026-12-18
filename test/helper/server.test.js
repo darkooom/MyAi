@@ -10,9 +10,10 @@ const page = (key) => shell({ title: "MyAi", css: "", js: "1", helper: key });
 
 test("the file version can reach nothing", () => {
   const html = readFileSync(new URL("../../MyAi.html", import.meta.url), "utf8");
-  assert.match(html, /connect-src 'none'/);
-  assert.doesNotMatch(html, /id="helper"/);
-  assert.doesNotMatch(html, /4601/);
+  assert.ok(html.includes(`content="default-src 'none'; script-src`) && html.includes("connect-src 'none'; base-uri"));
+  // The page code knows how a helper page looks (it builds shared pages), but carries no key.
+  assert.ok(!/id="helper">\{/.test(html), "no key in the file version");
+  assert.ok(!html.includes("4601"), "no helper address in the file version");
 });
 
 test("the helper page may only talk to its own address", () => {
@@ -27,7 +28,7 @@ test("a page shared from the helper version carries no key", () => {
   // share() wraps the running code into a page of its own, without the helper part.
   const shared = shell({ title: "Merle", css: "", js: "1", carried: "{}" });
   assert.match(shared, /connect-src 'none'/);
-  assert.doesNotMatch(shared, /id="helper"/);
+  assert.ok(!/id="helper">\{/.test(shared));
 });
 
 test("strangers are turned away", async () => {
