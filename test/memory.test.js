@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { LEAST, lesson } from "../src/brain/lesson.js";
 import { index, passages, search } from "../src/brain/memory.js";
+import { Net } from "../src/brain/net.js";
+import { ask } from "../src/brain/recall.js";
+import { samples } from "../src/samples.js";
 
 const entry = (id, title, text, added = 1, type = "note") => ({ id, type, title, text, source: "", added });
 
@@ -41,4 +45,128 @@ test("the oldest entries are kept when there are too many passages", () => {
   const list = passages({ entries });
   assert.equal(list.length, 3000);
   assert.ok(list.every((p) => p.entry === "old"));
+});
+
+// Asked in other words than the entries use, so plain word matching is not enough.
+const REWORDED = {
+  de: [
+    ["In welcher Stadt lebst du?", "a2"],
+    ["Als was arbeitest du?", "a3"],
+    ["Wie heißt deine Katze?", "a5"],
+    ["Welches Gericht magst du am meisten?", "a6"],
+    ["Welche Musiker hörst du gern?", "a9"],
+    ["Wann stehst du morgens auf?", "a12"],
+    ["Auf welches Möbelstück bist du stolz?", "a15"],
+    ["Wann ist meine nächste Zahnkontrolle?", "n1"],
+    ["Welche Nüsse verträgst du nicht?", "n3"],
+    ["An welchem Tag wurde Mia geboren?", "n4"],
+    ["Wann war unsere Hochzeit?", "n5"],
+    ["Wie viel zahle ich für die Werkstatt?", "n8"],
+    ["Wohin reisen wir diesen Sommer?", "n9"],
+    ["Wer kümmert sich um die Pflanzen, wenn wir weg sind?", "n12"],
+    ["Was hast du dir beim Klettern verletzt?", "n25"],
+  ],
+  en: [
+    ["Which city are you living in?", "a2"],
+    ["What kind of work do you do?", "a3"],
+    ["What is your cat called?", "a5"],
+    ["Which dish do you like best?", "a6"],
+    ["Which musicians do you enjoy?", "a9"],
+    ["When do you wake up in the morning?", "a12"],
+    ["Which piece of furniture are you proud of?", "a15"],
+    ["When is my next dental appointment?", "n1"],
+    ["Which nuts can't you eat?", "n3"],
+    ["On which day was Mia born?", "n4"],
+    ["When was our wedding?", "n5"],
+    ["How much do I pay for the workshop?", "n8"],
+    ["Where are we travelling this summer?", "n9"],
+    ["Who looks after the plants while we are gone?", "n12"],
+    ["What did you hurt while climbing?", "n25"],
+  ],
+};
+
+// Written after the word groups in lexicon.js were done, to check they were not made for the questions above.
+const HELD = {
+  de: [
+    ["Wie lautet dein Spitzname?", "a1"],
+    ["Wo findet man dich am Samstag?", "a13"],
+    ["Was trinkst du zum Frühstück?", "a7"],
+    ["Welche Sprachen kannst du?", "n17"],
+    ["Wovor fürchtest du dich?", "n16"],
+    ["Wo hast du deine Ausbildung gemacht?", "n15"],
+    ["Welches Auto fahrt ihr?", "n2"],
+    ["Was wächst bei dir draußen?", "n23"],
+  ],
+  en: [
+    ["What's your nickname?", "a1"],
+    ["Where can I find you on a Saturday?", "a13"],
+    ["What do you have for breakfast?", "a7"],
+    ["Which languages do you know?", "n17"],
+    ["What scares you?", "n16"],
+    ["Where did you do your training?", "n15"],
+    ["What kind of car do you drive?", "n2"],
+    ["What vegetables do you grow?", "n23"],
+  ],
+};
+
+const trained = new Map();
+/** Trains the sample person once per language; the tests share the result. */
+function remember(lang) {
+  if (!trained.has(lang)) {
+    const ai = samples(lang).me;
+    const l = lesson(ai);
+    for (let i = 0; i < l.steps; i++) l.step(i);
+    trained.set(lang, { ai, l, net: Net.unpack(l.net.pack()) });
+  }
+  return trained.get(lang);
+}
+
+test("remembering: answers questions about the sample person with the right source", () => {
+  for (const lang of ["de", "en"]) {
+    const { ai, net } = remember(lang);
+    const hits = (n) => REWORDED[lang].filter(([q, id]) => ask(n, ai, q).best[0]?.entry === id).length;
+    const meaning = hits(net);
+    const keywords = hits(null);
+    assert.ok(meaning >= 12, `${lang}: ${meaning} of 15`);
+    assert.ok(meaning > keywords, `${lang}: net ${meaning}, keywords ${keywords}`);
+    const held = HELD[lang].filter(([q, id]) => ask(net, ai, q).best[0]?.entry === id).length;
+    assert.ok(held >= 5, `${lang}: ${held} of 8 held-out questions`);
+    const answer = ask(net, ai, REWORDED[lang][0][0]);
+    assert.ok(answer.known && answer.best.length <= 3 && answer.best[0].sentences.length >= 1);
+  }
+});
+
+test("remembering: admits what it was never told", () => {
+  const odd = { de: ["xyzzy", "", "und das?", "wie hoch ist der eiffelturm"], en: ["xyzzy", "", "und das?", "how tall is the eiffel tower"] };
+  for (const lang of ["de", "en"]) {
+    const { ai, net } = remember(lang);
+    for (const q of odd[lang]) {
+      const answer = ask(net, ai, q);
+      assert.equal(answer.known, false, `${lang}: ${q} (${answer.sure})`);
+      assert.equal(answer.best.length, 0);
+    }
+  }
+});
+
+test("remembering: never cites a deleted entry", () => {
+  const { ai, net } = remember("de");
+  const gone = ai.entries.find((e) => e.id === "n4");
+  const rest = { ...ai, entries: ai.entries.filter((e) => e !== gone) };
+  for (const q of ["Wann hat Mia Geburtstag?", gone.title, "14. Mai Fahrrad mit Klingel"])
+    assert.ok(ask(net, rest, q).best.every((b) => b.entry !== "n4"), q);
+});
+
+test("remembering: needs three passages", () => {
+  assert.equal(LEAST.passages, 3);
+  const ai = { ...samples("de").me, entries: samples("de").me.entries.slice(0, 2) };
+  const l = lesson(ai);
+  for (let i = 0; i < 5; i++) assert.ok(Number.isFinite(l.step(i)));
+});
+
+test("remembering: a huge file still trains in the same number of steps", () => {
+  const text = Array.from({ length: 8000 }, (_, i) => `Satz ${i} über Holz und Wasser.`).join(" ").slice(0, 400000);
+  const ai = { ...samples("de").me, entries: [entry("f", "Riesig", text.padEnd(400000, " wort"), 1, "file")] };
+  const l = lesson(ai);
+  assert.equal(l.steps, 1500);
+  for (let i = 0; i < 50; i++) assert.ok(Number.isFinite(l.step(i)));
 });

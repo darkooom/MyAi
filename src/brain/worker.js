@@ -11,7 +11,7 @@ self.onmessage = async ({ data }) => {
     const { ai, seconds } = data;
     hurry = !seconds;
     const l = lesson(ai);
-    const results = ai.kind === "write" ? 24 : (ai.topics ?? ai.things).length;
+    const results = ai.kind === "write" || ai.kind === "me" ? 24 : (ai.topics ?? ai.things).length;
     // Most of the learning happens in the first moments. The film runs those in
     // slow motion and speeds up later; the number of steps stays the same.
     const due = (t) => Math.min(l.steps, 1 + Math.floor(l.steps * Math.min(1, t) ** 3));
