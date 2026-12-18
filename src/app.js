@@ -628,7 +628,7 @@ function move() {
   const dialog = h("dialog", { onclose: () => { dialog.remove(); if (scene === "home") void home(); }, onclick: (e) => e.target === dialog && dialog.close() }, h("div", {},
     h("h2", {}, t("move.title")),
     h("p", {}, t("move.text")),
-    h("ol", { class: "steps" }, steps.map(([what, why], i) => h("li", {}, h("b", {}, what), h("span", { class: "dim" }, why), acts[i], i === 0 ? saved : null))),
+    h("ol", { class: "steps" }, steps.map(([what, why], i) => h("li", {}, h("b", {}, `${i + 1}. ${what}`), h("span", { class: "dim" }, why), acts[i], i === 0 ? saved : null))),
     h("button", { class: "quiet", onclick: () => dialog.close() }, t("move.close"))));
   document.body.append(dialog);
   dialog.showModal();

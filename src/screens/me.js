@@ -162,7 +162,7 @@ export function teachMe(body, touch, ctx) {
         h("button", { class: "quiet", "aria-label": t("me.files.remove", { name }), onclick: () => {
           if (!confirm(t("me.files.removeAsk", { name }))) return;
           drop(parts); edit(); drawFiles();
-        } }, t("remove"))))) : null,
+        } }, t("remove"))))) : "",
       h("div", { class: "row" }, h("button", { class: "second", onclick: addFiles }, t("me.files.add"))));
   }
 

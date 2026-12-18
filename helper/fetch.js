@@ -50,15 +50,30 @@ function decode(bytes, type) {
  */
 export function createFetcher({ homeNet = false, ...limits } = {}) {
   const L = { ...LIMITS, ...limits };
-  const next = new Map(); // host -> earliest time for its next request
+  const last = new Map(); // host -> when its last request really went out
+  const queues = new Map(); // host -> the turn before the next one
   const robots = new Map(); // origin -> { rules, until } or a promise of it
 
-  /** Waits for this host's turn; the turn is booked at once, so parallel callers queue up. */
+  /**
+   * Waits for this host's turn. Callers queue up per host, and each waits a
+   * full pause after the moment the one before it really went out (plus a
+   * little, so a late timer or a slow network never makes it shorter).
+   */
   async function turn(host, gap, signal) {
-    const now = Date.now();
-    const at = Math.max(now, next.get(host) ?? 0);
-    next.set(host, at + gap);
-    if (at > now) await sleep(at - now, signal);
+    const before = queues.get(host) ?? Promise.resolve();
+    let done;
+    const mine = new Promise((r) => (done = r));
+    const queue = before.then(() => mine);
+    queues.set(host, queue);
+    try {
+      await before;
+      const wait = (last.get(host) ?? -Infinity) + gap + (gap ? 25 : 0) - Date.now();
+      if (wait > 0) await sleep(wait, signal);
+      last.set(host, Date.now());
+    } finally {
+      done();
+      if (queues.get(host) === queue) queues.delete(host);
+    }
   }
 
   /** One request to an address that was checked before; no redirects followed here. */

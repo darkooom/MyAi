@@ -169,4 +169,4 @@ a.button { display: inline-flex; align-items: center; min-height: 44px; padding:
 p.bad { color: var(--wrong); }
 .found { gap: 8px; } .found .entry { gap: 8px; } .found .entry p:first-of-type { line-height: 1.45; overflow-wrap: anywhere; }
 .files small { font-size: 14px; }
-.steps { display: grid; gap: 18px; padding-left: 22px; list-style: decimal; } .steps li { display: grid; gap: 6px; justify-items: start; } .steps li::marker { color: var(--lamp); font-weight: 600; }
+.steps { display: grid; gap: 18px; } .steps li { display: grid; gap: 6px; justify-items: start; }
