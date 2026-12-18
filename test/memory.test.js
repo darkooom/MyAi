@@ -158,6 +158,26 @@ test("remembering: a German child is not an English filler word", () => {
   assert.ok(ask(net, ai, "Hast du ein Kind?").sure > 0);
 });
 
+test("remembering: a correction to a deleted entry opens nothing", () => {
+  const { ai, net } = remember("de");
+  const odd = ["Wie wird das Wetter morgen?", "Was ist der Sinn des Lebens?"];
+  const rest = { ...ai, entries: ai.entries.filter((e) => e.id !== "n4"), feedback: odd.map((q) => ({ q, entry: "n4" })) };
+  for (const q of odd) assert.equal(ask(net, rest, q).known, false, q);
+});
+
+test("remembering: a correction only helps questions like it", () => {
+  const { ai, net } = remember("de");
+  const cases = [
+    ["Wie wird das Wetter morgen?", "Wie wird das Wetter am Wochenende?"],
+    ["Was machst du gern am Wochenende mit Freunden im Sommer?", "Hast du Freunde?"],
+  ];
+  for (const [q, other] of cases) {
+    const taught = { ...ai, feedback: [{ q, entry: "a3" }] };
+    assert.equal(ask(net, taught, q).best[0]?.entry, "a3", q);
+    assert.equal(ask(net, taught, other).known, false, other);
+  }
+});
+
 test("remembering: learns from corrections", () => {
   for (const lang of ["de", "en"]) {
     const { ai, net } = remember(lang);

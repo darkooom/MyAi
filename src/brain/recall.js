@@ -44,13 +44,12 @@ function vector(net, text) {
 /** Everything ask() needs that does not depend on the question. */
 function prepare(net, ai) {
   const list = passages(ai);
-  // A question someone corrected is something the memory has been told, too.
-  const said = new Set([...list.flatMap((p) => words(p.index)), ...(ai.feedback ?? []).flatMap((f) => words(f.q))]);
-  // Corrections are filed with their entry, so the keyword side finds them as well.
-  const told = new Map();
-  for (const f of ai.feedback ?? []) told.set(f.entry, `${told.get(f.entry) ?? ""} ${f.q}`);
-  const keyed = list.map((p, at) => (told.has(p.entry) && list.findIndex((o) => o.entry === p.entry) === at ? { index: p.index + told.get(p.entry) } : p));
-  return { net, list, ix: index(keyed), said, all: [...said], seen: new Map(), vecs: net ? list.map((p) => vector(net, p.index)) : null };
+  const said = new Set(list.flatMap((p) => words(p.index)));
+  // Corrections only count while their entry is still there.
+  const fixes = (ai.feedback ?? [])
+    .map((f) => ({ at: list.findIndex((p) => p.entry === f.entry), words: asked(f.q) }))
+    .filter((f) => f.at >= 0 && f.words.length);
+  return { net, list, ix: index(list), said, all: [...said], seen: new Map(), fixes, vecs: net ? list.map((p) => vector(net, p.index)) : null };
 }
 
 /**
@@ -90,6 +89,19 @@ const FILLER = new Set(
     "about after before over under through into by near").split(" "),
 );
 
+/** The words of a question that say what it is about. */
+const asked = (text) => words(text).filter((w) => w.length > 1 && !SMALL.has(w) && !FILLER.has(w));
+
+/**
+ * How much a question resembles a corrected one: shared words (same stem counts)
+ * against the words of both (Dice). "Wetter morgen" and "Wetter am Wochenende"
+ * share only half.
+ */
+function resembles(telling, fix) {
+  const shared = telling.filter((w) => fix.words.some((o) => o === w || stem(w, o))).length;
+  return (2 * shared) / (telling.length + fix.words.length);
+}
+
 /**
  * BM25 for the question's own words, plus half for words that mean the same,
  * measured against the most the question could score: 1 means a passage has
@@ -120,9 +132,17 @@ export function ask(net, ai, question, ready = prepare(net, ai)) {
   const { list, ix, vecs } = ready;
   const none = { known: false, sure: 0, best: [] };
   // Filler words alone ask nothing, and an empty net output would still look like something.
-  const telling = words(question).filter((w) => w.length > 1 && !SMALL.has(w) && !FILLER.has(w));
+  const telling = asked(question);
   if (!list.length || !telling.length) return none;
   const keyword = new Map(keywords(ix, telling).map((h) => [h.at, h.score]));
+  // A question like one the user corrected leads to the entry they chose, and
+  // only that one: a correction is no general licence to answer.
+  const like = new Map();
+  for (const f of ready.fixes) {
+    const r = resembles(telling, f);
+    if (r >= SHARE && r > (like.get(f.at) ?? 0)) like.set(f.at, r);
+  }
+  for (const [at, r] of like) keyword.set(at, Math.max(keyword.get(at) ?? 0, r));
   let mix;
   if (net) {
     const q = meaning(net, question);
@@ -135,8 +155,13 @@ export function ask(net, ai, question, ready = prepare(net, ai)) {
     mix = [...keyword].map(([at, v]) => ({ at, v }));
   }
   mix.sort((a, b) => b.v - a.v || a.at - b.at);
+  // Known from the memory itself, or else only as the entry of a corrected question like it.
+  if (share(telling, ready) < SHARE) {
+    const entries = new Set([...like.keys()].map((at) => list[at].entry));
+    mix = mix.filter(({ at }) => entries.has(list[at].entry));
+  }
   const sure = mix[0]?.v ?? 0;
-  if (sure < KNOW || share(telling, ready) < SHARE) return { ...none, sure };
+  if (!mix.length || sure < KNOW) return { ...none, sure };
   // One find per entry: three passages of the same note are not three sources.
   const best = [];
   for (const { at } of mix) {
