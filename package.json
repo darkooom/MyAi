@@ -21,5 +21,8 @@
     "@fontsource/michroma": "^5.2.5",
     "esbuild": "^0.25.0",
     "puppeteer-core": "^26.3.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
   }
 }
