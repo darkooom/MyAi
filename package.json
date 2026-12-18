@@ -13,7 +13,8 @@
     "build": "node build.mjs",
     "test": "node --test",
     "check": "node build.mjs --check",
-    "pictures": "node scripts/pictures.mjs"
+    "pictures": "node scripts/pictures.mjs",
+    "helfer": "node helper/main.js"
   },
   "devDependencies": {
     "@fontsource-variable/instrument-sans": "^5.2.5",
