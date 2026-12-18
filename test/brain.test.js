@@ -29,6 +29,19 @@ test("the gradient matches a measured slope", () => {
     }
 });
 
+test("an outside gradient matches a measured slope", () => {
+  const net = new Net({ inputs: 5, hidden: [6, 4], outputs: 3, seed: 5 });
+  const ids = [0, 3]; const values = [1, 0.7]; const dir = Float32Array.from([0.3, -1, 0.5]);
+  const loss = () => net.embed(ids, values).reduce((s, v, i) => s + v * dir[i], 0);
+  loss(); net.push(ids, values, dir);
+  for (const block of net.blocks())
+    for (let i = 0; i < block.w.length; i += 3) {
+      const old = block.w[i];
+      block.w[i] = old + 1e-3; const up = loss(); block.w[i] = old - 1e-3; const down = loss(); block.w[i] = old;
+      assert.ok(Math.abs((up - down) / 2e-3 - block.g[i]) < 5e-3);
+    }
+});
+
 test("talking: answers what it was taught, also with typos, and admits the rest", () => {
   for (const lang of ["de", "en"]) {
     const ai = samples(lang).talk;

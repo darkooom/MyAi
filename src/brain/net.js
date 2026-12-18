@@ -51,8 +51,13 @@ export class Net {
     this.t = 0;
   }
 
-  /** Runs an input through. Returns the probabilities; `act` keeps the activity. */
-  run(ids, values, drop = 0) {
+  /** Runs an input through. Returns the last layer as it is, before any softmax (a copy). */
+  embed(ids, values, drop = 0) {
+    return this.forward(ids, values, drop).slice();
+  }
+
+  /** The forward pass. Returns the live last layer; `act` keeps the activity. */
+  forward(ids, values, drop = 0) {
     const { first, layers, bias, act, r } = this;
     const h = act[0];
     h.set(bias[0].w);
@@ -78,7 +83,12 @@ export class Net {
         out[o] = sum;
       }
     }
-    const out = act[act.length - 1];
+    return act[act.length - 1];
+  }
+
+  /** Runs an input through. Returns the probabilities; `act` keeps the activity. */
+  run(ids, values, drop = 0) {
+    const out = this.forward(ids, values, drop);
     let max = -Infinity;
     for (const v of out) if (v > max) max = v;
     let total = 0;
@@ -90,11 +100,21 @@ export class Net {
   /** Shows one example and collects what should change. Returns the error. */
   learn(ids, values, target, { drop = 0, smooth = 0 } = {}) {
     const out = this.run(ids, values, drop);
+    const loss = -Math.log(out[target] + 1e-9);
+    const grad = new Float32Array(out.length);
+    for (let i = 0; i < out.length; i++) grad[i] = out[i] - (i === target ? 1 - smooth : 0) - smooth / out.length;
+    this.push(ids, values, grad);
+    return loss;
+  }
+
+  /**
+   * Collects what should change for a gradient given from outside: how the
+   * loss moves with each output of the last run on exactly this input.
+   */
+  push(ids, values, grad) {
     const { act, err, layers, bias, first } = this;
     const last = act.length - 1;
-    const loss = -Math.log(out[target] + 1e-9);
-    for (let i = 0; i < out.length; i++)
-      err[last][i] = out[i] - (i === target ? 1 - smooth : 0) - smooth / out.length;
+    err[last].set(grad);
     for (let l = last; l > 0; l--) {
       const a = act[l - 1];
       const below = err[l - 1].fill(0);
@@ -122,7 +142,6 @@ export class Net {
       const at = ids[k] * n;
       for (let i = 0; i < n; i++) first.g[at + i] += e[i] * x;
     }
-    return loss;
   }
 
   /** Applies everything collected since the last call. */
