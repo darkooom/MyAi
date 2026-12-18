@@ -2,14 +2,14 @@
  * Answers a question from the memory of a "me" AI: finds the passage that fits
  * best, by keyword and by meaning, and says so when nothing fits well enough.
  */
-import { index, passages, search, sentences } from "./memory.js";
+import { index, most, passages, search, sentences } from "./memory.js";
 import { near } from "./lexicon.js";
 import { encode, SMALL, words } from "./talk.js";
 
 /** Below this mix of keyword and meaning the AI says "I don't know" instead of guessing. */
-export const KNOW = 0.5;
+export const KNOW = 0.3;
 /** At least this share of the question must be about things the memory mentions at all. */
-export const SHARE = 0.5;
+export const SHARE = 0.6;
 const TOP = 20;
 // The keyword side leads; the net settles what keywords alone cannot tell apart.
 const MIX = 0.75;
@@ -74,22 +74,31 @@ function share(telling, ready) {
   return telling.length ? telling.filter((w) => seen(w) || near(w).some(seen)).length / telling.length : 0;
 }
 
-// Question words and the verbs around them tell what kind of answer is wanted,
-// not what it is about.
-const ASKING = new Set(
-  ("wer wen wem wann welche welcher welches welchen welchem warum wieso weshalb wohin woher womit " +
+// Question words, the verbs around them and small linking words tell what kind of
+// answer is wanted, not what it is about. One list for both languages, so nothing
+// here may be a real word in the other one ("kind" is a child in German).
+const FILLER = new Set(
+  ("wer wen wem wann welche welcher welches welchen welchem warum wieso weshalb wohin woher womit wovor " +
     "als wird wurde wurden werden kannst weisst wissen findet finden viel viele sag erzaehl " +
-    "who whom whose when which why kind know find get got much many tell").split(" "),
+    "nach ueber unter vor hinter neben zwischen durch gegen ohne aus bis seit " +
+    "who whom whose when which why know find get got much many tell " +
+    "about after before over under through into by near").split(" "),
 );
 
-/** BM25 for the question's own words, plus half for words that mean the same. */
+/**
+ * BM25 for the question's own words, plus half for words that mean the same,
+ * measured against the most the question could score: 1 means a passage has
+ * everything the question asks for, 0.2 that it shares a scrap of it.
+ */
 function keywords(ix, telling) {
+  const own = telling.join(" ");
+  const full = most(ix, own) || 1;
   const score = new Map();
-  const add = (list, weight) => { for (const h of search(ix, list.join(" "), ix.size)) score.set(h.at, (score.get(h.at) ?? 0) + weight * h.score); };
-  add(telling, 1);
+  const add = (text, weight) => { for (const h of search(ix, text, ix.size)) score.set(h.at, (score.get(h.at) ?? 0) + (weight * h.score) / full); };
+  add(own, 1);
   const more = [...new Set(telling.flatMap(near))].filter((w) => !telling.includes(w) && !SMALL.has(w));
-  if (more.length) add(more, 0.5);
-  return [...score].map(([at, v]) => ({ at, score: v })).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, TOP);
+  if (more.length) add(more.join(" "), 0.5);
+  return [...score].map(([at, v]) => ({ at, score: Math.min(1, v) })).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, TOP);
 }
 
 /** The 1–3 sentences that share most with the question, in their own order. */
@@ -106,11 +115,9 @@ export function ask(net, ai, question, ready = prepare(net, ai)) {
   const { list, ix, vecs } = ready;
   const none = { known: false, sure: 0, best: [] };
   // Filler words alone ask nothing, and an empty net output would still look like something.
-  const telling = words(question).filter((w) => w.length > 1 && !SMALL.has(w) && !ASKING.has(w));
+  const telling = words(question).filter((w) => w.length > 1 && !SMALL.has(w) && !FILLER.has(w));
   if (!list.length || !telling.length) return none;
-  const hits = keywords(ix, telling);
-  const most = hits[0]?.score || 1;
-  const keyword = new Map(hits.map((h) => [h.at, h.score / most]));
+  const keyword = new Map(keywords(ix, telling).map((h) => [h.at, h.score]));
   let mix;
   if (net) {
     const q = meaning(net, question);

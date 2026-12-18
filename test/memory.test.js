@@ -137,7 +137,10 @@ test("remembering: answers questions about the sample person with the right sour
 });
 
 test("remembering: admits what it was never told", () => {
-  const odd = { de: ["xyzzy", "", "und das?", "wie hoch ist der eiffelturm"], en: ["xyzzy", "", "und das?", "how tall is the eiffel tower"] };
+  const odd = {
+    de: ["xyzzy", "", "und das?", "wie hoch ist der eiffelturm", "Was ist der Sinn des Lebens?", "Wie wird das Wetter morgen?", "Was kostet ein Flug nach Rom?"],
+    en: ["xyzzy", "", "und das?", "how tall is the eiffel tower", "What is the meaning of life?", "What will the weather be like tomorrow?", "How much is a flight to Rome?"],
+  };
   for (const lang of ["de", "en"]) {
     const { ai, net } = remember(lang);
     for (const q of odd[lang]) {
@@ -146,6 +149,11 @@ test("remembering: admits what it was never told", () => {
       assert.equal(answer.best.length, 0);
     }
   }
+});
+
+test("remembering: a German child is not an English filler word", () => {
+  const { ai, net } = remember("de");
+  for (const q of ["Hast du ein Kind?", "Wie heißt dein Kind?"]) assert.equal(ask(net, ai, q).best[0]?.entry, "a4", q);
 });
 
 test("remembering: never cites a deleted entry", () => {

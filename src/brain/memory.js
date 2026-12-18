@@ -68,11 +68,20 @@ export function index(list) {
   return { posting, length, mean, size: list.length };
 }
 
+const idf = (ix, id) => { const n = ix.posting.get(id)?.length ?? 0; return Math.log(1 + (ix.size - n + 0.5) / (n + 0.5)); };
+const features = (question) => { const list = words(question).filter((w) => !SMALL.has(w)); return list.length ? encode(list.join(" "), list).ids : []; };
+
+/**
+ * What search() would give a passage of average length that has everything the
+ * question asks for: the yardstick that makes a score mean something on its own.
+ */
+export const most = (ix, question) => features(question).reduce((sum, id) => sum + idf(ix, id), 0);
+
 export function search(ix, question, top = 20) {
-  const list = words(question).filter((w) => !SMALL.has(w));
-  if (!list.length || !ix.size) return [];
+  const ids = features(question);
+  if (!ids.length || !ix.size) return [];
   const score = new Map();
-  for (const id of encode(list.join(" "), list).ids) {
+  for (const id of ids) {
     const hits = ix.posting.get(id);
     if (!hits) continue;
     const idf = Math.log(1 + (ix.size - hits.length + 0.5) / (hits.length + 0.5));
