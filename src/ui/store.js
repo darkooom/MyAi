@@ -1,6 +1,7 @@
 /** Keeps AIs on this device and reads and writes the file people pass around. */
 import { Net, fromBase64, toBase64 } from "../brain/net.js";
 import { SIDE } from "../brain/see.js";
+import { INPUTS } from "../brain/talk.js";
 
 const open = () =>
   new Promise((done, fail) => {
@@ -78,7 +79,7 @@ export function fromFile(content) {
     out.net = net;
     if (out.kind === "write") { out.letters = arr(ai.letters, 100).map((c) => str(c, 4)); if (out.letters.length !== net.outputs) throw new Error("letters"); }
     if (out.kind === "see" && net.outputs !== out.things.length) throw new Error("things");
-    if (out.kind === "me" && (net.outputs !== 128 || net.hidden.length !== 2 || net.hidden[0] !== 256 || net.hidden[1] !== 64)) throw new Error("memory net");
+    if (out.kind === "me" && (net.inputs !== INPUTS || net.outputs !== 128 || net.hidden.length !== 2 || net.hidden[0] !== 256 || net.hidden[1] !== 64)) throw new Error("memory net");
     if (out.kind === "talk" && net.outputs !== out.topics.length + 1) throw new Error("topics");
   }
   if (Number.isInteger(ai.result?.right) && Number.isInteger(ai.result?.of)) out.result = { right: ai.result.right, of: ai.result.of };

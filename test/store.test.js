@@ -104,6 +104,7 @@ test("memories that do not fit are refused", () => {
     broken((f) => (f.ai.history = Array.from({ length: 201 }, () => ({ right: 1, of: 2, at: 1 })))),
     broken((f) => (f.ai.history[0].right = "all")),
     broken((f) => (f.ai.history[0].at = null)),
+    broken((f) => (f.ai.net = new Net({ inputs: 2048, hidden: [256, 64], outputs: 128 }).pack())),
     broken((f) => (f.ai.net.outputs = 64)),
     broken((f) => (f.ai.net.hidden = [256, 32])),
     broken((f) => (f.ai.net.hidden = [256])),
