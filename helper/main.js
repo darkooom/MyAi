@@ -35,13 +35,17 @@ const ours = (port) => new Promise((done) => {
 
 /**
  * @param template the page with MARK where the key goes
- * @param flags from the command line: --no-open, --selbsttest, --heimnetz-erlauben (development only)
+ * @param flags from the command line: --no-open, --selbsttest; for development only:
+ *   --heimnetz-erlauben (read pages on this computer) and --wikipedia=URL (a stand-in)
  */
 export async function start(template, argv = process.argv.slice(2), { home = true } = {}) {
   const page = (key) => template.replace(MARK, key);
   const homeNet = home && argv.includes("--heimnetz-erlauben");
+  // Development only, with the home network allowed: a stand-in for Wikipedia.
+  const fake = homeNet ? argv.find((a) => a.startsWith("--wikipedia="))?.slice(12) : null;
+  const wiki = fake ? () => fake.replace(/\/$/, "") : undefined;
   if (argv.includes("--selbsttest")) return selfTest(page);
-  const helper = createHelper({ page, routes: routes({ homeNet }) });
+  const helper = createHelper({ page, routes: routes({ homeNet, ...(wiki ? { wiki } : {}) }) });
   const url = `http://${HOST}:${PORT}/`;
   try {
     await helper.listen(PORT);

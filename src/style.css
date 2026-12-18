@@ -163,3 +163,10 @@ dialog > div { padding: 28px; display: grid; gap: 24px; justify-items: start; } 
   #names span { font-size: 13px; max-width: 120px; } #names .lit { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
+/* The web: links to pages she read, finds to check, the way to the helper. */
+a { color: var(--lamp); text-underline-offset: 3px; overflow-wrap: anywhere; } a:hover { color: var(--ink); }
+a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; text-decoration: none; color: var(--ink); }
+p.bad { color: var(--wrong); }
+.found { gap: 8px; } .found .entry { gap: 8px; } .found .entry p:first-of-type { line-height: 1.45; overflow-wrap: anywhere; }
+.files small { font-size: 14px; }
+.steps { display: grid; gap: 18px; padding-left: 22px; list-style: decimal; } .steps li { display: grid; gap: 6px; justify-items: start; } .steps li::marker { color: var(--lamp); font-weight: 600; }

@@ -1,7 +1,9 @@
 /** "Meine KI": where she gets to know you, with a path that always shows the next step, and where you ask her. */
+import { freshId, MOST, pieces, tidy } from "../brain/memory.js";
 import { ask, nearest } from "../brain/recall.js";
+import { link } from "./web.js";
 
-const MOST = { entries: 2000, text: 20_000, file: 400_000, open: 200, feedback: 2000 };
+export { pieces };
 
 /**
  * The text key and blanks for how far she has come: "before" only when the
@@ -15,32 +17,6 @@ export function progress(history) {
   return { key: moved ? "me.chat.grew" : "me.chat.can", now: now.right, of: now.of, before: moved ? before.right : null };
 }
 
-/** An id no entry of hers has yet. */
-const freshId = (ai) => { let id; do id = crypto.randomUUID().slice(0, 8); while (ai.entries.some((e) => e.id === id)); return id; };
-
-/** Same text, calmer spaces: no runs of blanks, at most one empty line in a row. */
-const tidy = (text) => text.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-
-/**
- * Cuts a long text into pieces that each fit one entry: at a paragraph if one
- * is near, else after a sentence, else between words. No text is lost.
- */
-export function pieces(text, most = MOST.text) {
-  const out = [];
-  let rest = tidy(text);
-  while (rest.length > most) {
-    const room = rest.slice(0, most);
-    let cut = room.lastIndexOf("\n\n");
-    if (cut < most / 2) { const end = [...room.matchAll(/[.!?…]["'”’)\]]*\s/g)].pop(); cut = end ? end.index + end[0].length : -1; }
-    if (cut < most / 2) cut = Math.max(room.lastIndexOf(" "), room.lastIndexOf("\n"));
-    if (cut < most / 2) cut = most;
-    out.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) out.push(rest);
-  return out;
-}
-
 /** A web page only gives its words: parsed apart from this page, so nothing in it runs or loads. */
 async function read(file) {
   const raw = await file.text();
@@ -52,7 +28,7 @@ async function read(file) {
   return doc.body.textContent ?? "";
 }
 
-/** @param ctx { ai, t, say, h, number, pickFile, note, changed, train, alive } */
+/** @param ctx { ai, t, say, h, number, pickFile, note, changed, train, alive, helper, webCards } */
 export function teachMe(body, touch, ctx) {
   const { ai, t, say, h, number, pickFile, note } = ctx;
   const path = h("section", { class: "path" });
@@ -73,10 +49,13 @@ export function teachMe(body, touch, ctx) {
   function drawPath() {
     // The default name is no step done; a changed name or an earlier lesson is.
     const done = [ai.name !== t("names.me") || !!ai.net || ai.history.length > 0, answered() >= 5, written() >= 1, !!ai.net && !ai.stale, ai.asked >= 3 && ai.feedback.length >= 1];
+    // With the helper, the sixth step is there to take: reading the web, or learning by herself.
+    if (ctx.helper) done.push(ai.entries.some((e) => e.type === "web") || !!ai.learn?.on);
+    const steps = t("me.path.steps").map((step, i) => (i === 5 && ctx.helper ? t("me.path.helper") : step));
     const next = done.indexOf(false);
     path.replaceChildren(
       h("header", {}, h("h2", {}, t("me.path.title")), h("span", { class: "dim" }, t("me.path.progress", { n: done.filter(Boolean).length, of: done.length }))),
-      h("ol", {}, t("me.path.steps").map(([what, why], i) => {
+      h("ol", {}, steps.map(([what, why], i) => {
         const soon = i >= done.length;
         const ok = !soon && done[i];
         return h("li", { class: ok ? "done" : soon ? "soon" : i === next ? "next" : "", "aria-current": i === next ? "step" : null },
@@ -139,10 +118,25 @@ export function teachMe(body, touch, ctx) {
     list);
 
   /* Files: read here, split into entries of at most 20,000 characters, never sent anywhere. */
+  /** A PDF goes to the helper and comes back as text; the file itself stays here. */
+  async function readPdf(file) {
+    const name = file.name.slice(0, 190);
+    if (!ctx.helper) { say(t("me.files.pdfNeeds", { name }), "bad"); return null; }
+    if (file.size > 50_000_000) { say(t("me.files.pdfBig", { name }), "bad"); return null; }
+    say(t("me.files.reading", { name }));
+    const r = await ctx.helper.post("/api/pdf", file, "application/pdf");
+    if (r.offline) { say(t("web.offline"), "bad"); return null; }
+    if (!r.ok) { say(t(r.status === 413 ? "me.files.pdfBig" : "me.files.pdfBad", { name }), "bad"); return null; }
+    return r.data.text;
+  }
   async function addFiles() {
-    for (const file of await pickFile(".txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html", true)) {
+    const pdfs = ctx.helper ? ",.pdf,application/pdf" : "";
+    for (const file of await pickFile(`.txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html${pdfs}`, true)) {
       let text;
-      try { text = tidy(await read(file)); } catch { say(t("me.files.bad"), "bad"); continue; }
+      const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+      try { text = pdf ? await readPdf(file) : await read(file); } catch { say(t("me.files.bad"), "bad"); continue; }
+      if (text === null) continue;
+      text = tidy(text);
       const name = file.name.slice(0, 190); // room for " (20)" within 200
       if (!text) { say(t("me.files.empty", { name }), "bad"); continue; }
       if (full()) { tellFull(); return; }
@@ -161,7 +155,7 @@ export function teachMe(body, touch, ctx) {
     const by = new Map();
     for (const e of ai.entries) if (e.type === "file") by.set(e.source, [...(by.get(e.source) ?? []), e]);
     files.replaceChildren(
-      h("h2", {}, t("me.files.title")), h("p", { class: "dim" }, t("me.files.hint")),
+      h("h2", {}, t("me.files.title")), h("p", { class: "dim" }, t(ctx.helper ? "me.files.hintHelper" : "me.files.hint")),
       by.size ? h("ul", { class: "files" }, [...by].map(([name, parts]) => h("li", {},
         h("span", {}, name),
         h("span", { class: "dim" }, t("me.files.size", { n: number(parts.reduce((n, e) => n + e.text.length, 0)) })),
@@ -188,7 +182,7 @@ export function teachMe(body, touch, ctx) {
   }
 
   drawPath(); drawOpen(); drawAbout(); drawNotes(); drawFiles();
-  body.replaceChildren(path, asks, about, notes, files);
+  body.replaceChildren(path, asks, about, notes, files, ...(ctx.webCards?.(() => { drawPath(); }) ?? []));
 }
 
 /**
@@ -204,7 +198,12 @@ export function aliveMe(body, panel, ctx) {
   let busy = false;
   const down = () => { const s = panel.querySelector(".scroll"); s.scrollTo({ top: s.scrollHeight, behavior: "smooth" }); };
   const day = (id) => { const e = ai.entries.find((x) => x.id === id); return e ? new Date(e.added).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") : ""; };
-  const source = (b) => t("me.chat.source", { title: b.title || t("me.notes.unnamed"), date: day(b.entry) });
+  // Read on the web: the source names the page and lets you open it.
+  const source = (b) => {
+    const e = ai.entries.find((x) => x.id === b.entry);
+    const said = t("me.chat.source", { title: b.title || t("me.notes.unnamed"), date: day(b.entry) });
+    return e?.type === "web" ? [said, " · ", link(h, e.source, t("me.chat.web"))] : said;
+  };
   const find = (b, cls = "") => h("div", { class: `find ${cls}`.trim() }, h("p", {}, b.sentences.join(" ")), h("p", { class: "dim" }, source(b)));
 
   // One answer per question: a new word about it replaces the old one.

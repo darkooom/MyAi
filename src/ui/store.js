@@ -25,6 +25,7 @@ async function run(mode, act) {
 }
 export const save = (ai) => run("readwrite", (s) => s.put(structuredClone({ ...ai, changed: Date.now() })));
 export const remove = (id) => run("readwrite", (s) => s.delete(id));
+export const one = (id) => run("readonly", (s) => s.get(id));
 export const all = async () => (await run("readonly", (s) => s.getAll())).sort((a, b) => b.changed - a.changed);
 
 /** `memory` false leaves the lessons out: the AI still works, but the pictures stay home. */

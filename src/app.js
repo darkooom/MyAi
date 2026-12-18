@@ -1,4 +1,5 @@
 import { Net } from "./brain/net.js";
+import { due, keep as keepFinds, LEARN, ready } from "./brain/learn.js";
 import { LEAST } from "./brain/lesson.js";
 import { passages } from "./brain/memory.js";
 import { recognise, reply, why } from "./brain/use.js";
@@ -10,17 +11,22 @@ import en from "./lang/en.js";
 import { samples } from "./samples.js";
 import { explain } from "./screens/explain.js";
 import { aliveMe, progress, teachMe } from "./screens/me.js";
+import { learnCards, webCard } from "./screens/web.js";
 import { shell } from "./shell.js";
 import { createCamera, drawPad, readPhoto, thumb } from "./ui/eyes.js";
 import { download, h, pickFile } from "./ui/dom.js";
+import { connect, lookUp } from "./ui/helper.js";
 import { chord, note, startSound, stopSound, tension } from "./ui/sound.js";
-import { all, fromFile, remove, save, toFile } from "./ui/store.js";
+import { all, fromBackup, fromFile, one, remove, save, toBackup, toFile } from "./ui/store.js";
 
 /* global WORKER */
 const core = document.currentScript?.textContent ?? document.getElementById("core").textContent;
 const $ = (id) => document.getElementById(id);
 const app = $("app");
 const FORM = { talk: "voice", see: "eye", write: "script", me: "voice" };
+/** Only the page the helper serves can talk to it; in the file version this is null. */
+const helper = connect();
+const RELEASES = "https://github.com/darkooom/MyAi/releases/latest";
 
 /* --------------------------------------------------------------- language */
 const remember = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { /* private windows */ } return null; };
@@ -118,12 +124,12 @@ function keep(now = false) {
 const fresh = (kind) => ({
   id: crypto.randomUUID(), kind, name: t(`names.${kind}`), net: null, letters: null, result: null, stale: false,
   ...(kind === "talk" ? { topics: [blankTopic(), blankTopic()] } : kind === "see" ? { drawing: false, things: [blankThing(), blankThing()] }
-    : kind === "me" ? { entries: [], feedback: [], open: [], asked: 0, history: [] } : { text: "" }),
+    : kind === "me" ? { entries: [], feedback: [], open: [], asked: 0, history: [], learn: { on: false, interests: [], sites: [], last: 0 }, found: [] } : { text: "" }),
 });
 const blankTopic = () => ({ title: "", phrases: [], answer: "" });
 const blankThing = () => ({ name: "", pictures: [] });
 function open(it) {
-  ai = it;
+  ai = it.kind === "me" ? ready(it) : it;
   net = ai.net ? Net.unpack(ai.net) : null;
   if (net && !ai.stale) alive(); else teach();
 }
@@ -138,6 +144,7 @@ const thingName = (thing, i) => thing.name.trim() || t("see.unnamed", { n: i + 1
 async function home() {
   ai = null;
   net = null;
+  const moved = Number(remember("myai.moved")) || 0;
   const choice = (kind) => {
     const [name, text] = t(`kinds.${kind}`);
     const look = () => { being?.become(FORM[kind]); being?.set({ chaos: 0.02, heat: 0.75, voice: kind === "talk" ? 0.35 : 0 }); say(t(`say.${kind}`)); note({ talk: 0, see: 2, write: 4, me: 5 }[kind]); };
@@ -152,11 +159,16 @@ async function home() {
     h("div", { class: "row" },
       h("button", { class: "second", onclick: () => { ai = { ...fresh("write"), ...samples(lang).write }; train(); } }, t("demo")),
       h("button", { class: "second", onclick: () => explain({ t, h, say, being, show, home }) }, t("explain.open")),
-      h("button", { class: "quiet", onclick: load }, t("openFile"))),
+      h("button", { class: "quiet", onclick: load }, t("openFile")),
+      helper ? h("button", { class: "quiet", onclick: takeBackup }, t("move.take")) : h("button", { class: "quiet", onclick: move }, t("move.button"))),
+    !helper && moved ? h("p", { class: "note" }, t("move.moved", { date: new Date(moved).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") })) : null,
     mine));
   rest();
   try { shelf = await all(); } catch { shelf = []; }
-  if (!shelf.length || !mine.isConnected) return;
+  if (!mine.isConnected) return;
+  // A new home at the helper: the first thing to offer is bringing the AIs along.
+  if (!shelf.length && helper) { mine.replaceChildren(h("section", { class: "card" }, h("h2", {}, t("move.take")), h("p", { class: "dim" }, t("move.takeHint")), h("div", { class: "row" }, h("button", { class: "second", onclick: takeBackup }, t("move.take"))))); return; }
+  if (!shelf.length) return;
   mine.replaceChildren(h("h2", {}, t("yours")), h("ul", {}, shelf.map((it) => h("li", {},
     h("button", { class: "mine", onclick: () => open(it) }, h("b", {}, it.name), h("span", {}, `${t(`kinds.${it.kind}`)[0]}, ${t(it.net ? "ready" : "untrained")}`)),
     h("button", { class: "quiet", "aria-label": `${t("remove")}: ${it.name}`, onclick: () => { if (confirm(t("removeAsk", { name: it.name }))) void remove(it.id).then(home); } }, t("remove"))))));
@@ -164,7 +176,10 @@ async function home() {
 async function load() {
   const [file] = await pickFile(".json,application/json");
   if (!file) return;
-  try { ai = fromFile(await file.text()); } catch { say(t("say.badFile"), "bad"); return; }
+  const content = await file.text();
+  // A backup of all AIs opened here by mistake is still welcome.
+  if (/"format"\s*:\s*"myai-backup"/.test(content.slice(0, 200))) { await takeBackup(content); return; }
+  try { ai = fromFile(content); } catch { say(t("say.badFile"), "bad"); return; }
   await keep(true);
   open(ai);
 }
@@ -208,7 +223,11 @@ function teach() {
       h("label", { class: "field" }, h("span", {}, t("nameLabel")), h("input", { value: ai.name, maxLength: 40, oninput: (e) => { ai.name = e.target.value.trim() || t(`names.${ai.kind}`); changed(); } })),
       sample, body),
     h("footer", {}, go, ai.net ? h("button", { class: "quiet", onclick: () => alive() }, t("toTalk")) : null)));
-  const teachMine = () => teachMe(body, touch, { ai, t, say, h, number, pickFile, note, changed, train: () => go.click(), alive: () => alive() });
+  const webCards = (redrawPath) => {
+    const c = { ai, t, h, say, number, lang, helper, move, leaving, learnNow: learnFor, lastRun: (id) => lastRuns.get(id), edit: () => { touch(); redrawPath(); } };
+    return [webCard(c), ...learnCards(c)];
+  };
+  const teachMine = () => teachMe(body, touch, { ai, t, say, h, number, pickFile, note, changed, train: () => go.click(), alive: () => alive(), helper, webCards });
   ({ talk: teachTalk, see: teachSee, write: teachWrite, me: teachMine })[ai.kind](body, touch);
   check();
 }
@@ -584,6 +603,93 @@ function aliveWrite(body) {
   go();
 }
 
+/* --------------------------------------------------------- moving, helper */
+/** Something to do when the screen is left, besides what is already planned. */
+function leaving(stop) { const before = leave; leave = () => { stop(); before(); }; }
+
+/** From the file version to the helper: one backup with every AI, then three steps. */
+function move() {
+  const date = new Date().toISOString().slice(0, 10);
+  const name = `${lang === "de" ? "MyAi-Sicherung" : "MyAi-backup"}-${date}.myai-sicherung.json`;
+  const saved = h("p", { class: "dim", role: "status" });
+  const steps = t("move.steps");
+  const acts = [
+    h("button", { class: "second", onclick: async () => {
+      let list = [];
+      try { list = await all(); } catch { /* nothing stored */ }
+      download(name, "application/json", toBackup(list));
+      remember("myai.moved", String(Date.now()));
+      saved.textContent = t("move.saved", { name });
+    } }, t("move.save")),
+    h("a", { class: "button second", href: RELEASES, target: "_blank", rel: "noopener noreferrer" }, t("move.download")),
+    null,
+  ];
+  const dialog = h("dialog", { onclose: () => { dialog.remove(); if (scene === "home") void home(); }, onclick: (e) => e.target === dialog && dialog.close() }, h("div", {},
+    h("h2", {}, t("move.title")),
+    h("p", {}, t("move.text")),
+    h("ol", { class: "steps" }, steps.map(([what, why], i) => h("li", {}, h("b", {}, what), h("span", { class: "dim" }, why), acts[i], i === 0 ? saved : null))),
+    h("button", { class: "quiet", onclick: () => dialog.close() }, t("move.close"))));
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+/** At the helper: every AI from the backup comes in; one with the same name may replace its twin. */
+async function takeBackup(content = null) {
+  if (content === null) {
+    const [file] = await pickFile(".json,application/json");
+    if (!file) return;
+    content = await file.text();
+  }
+  let got;
+  try { got = fromBackup(content); } catch { say(t("move.bad"), "bad"); return; }
+  let have = [];
+  try { have = await all(); } catch { /* nothing stored */ }
+  for (const it of got.ais) {
+    const twin = have.find((x) => x.kind === it.kind && x.name === it.name);
+    if (twin && confirm(t("move.twin", { name: it.name }))) it.id = twin.id;
+    await save(it);
+  }
+  await home();
+  say(got.broken ? t("move.takenBroken", { n: number(got.ais.length), broken: number(got.broken) }) : t("move.taken", { n: number(got.ais.length) }), got.broken ? "bad" : "");
+}
+
+/* ---------------------------------------------------- learning by herself */
+const lastRuns = new Map(); // id -> finds of her last run, while this page is open
+let learning = null;
+/**
+ * One run for one memory, only while this page is open. `force` is "Learn now";
+ * otherwise only when it is due. Several open windows share one run.
+ */
+async function learnFor(it, on = () => {}, force = true) {
+  if (!helper || !it.learn?.on) return null;
+  if (!force && !due(it, Date.now(), true)) return null;
+  const work = async () => {
+    const { pages, result } = await lookUp(helper, it, lang, on);
+    if (result.offline || result.ok === false) return result;
+    // Her latest self: the one on screen, or the stored one, never an old copy.
+    const target = ai?.id === it.id ? ai : (await one(it.id).catch(() => null)) ?? null;
+    if (!target) return result;
+    ready(target);
+    const fresh = keepFinds(target, pages);
+    target.learn.last = Date.now();
+    lastRuns.set(target.id, fresh.length);
+    await save(target).catch(() => {});
+    return { ...result, fresh };
+  };
+  if (globalThis.navigator?.locks) return navigator.locks.request("myai-learn", { ifAvailable: true }, (lock) => (lock ? work() : null));
+  if (learning) return null;
+  learning = work().finally(() => { learning = null; });
+  return learning;
+}
+async function tick(opening) {
+  let list;
+  try { list = await all(); } catch { return; }
+  for (const it of list) {
+    if (it.kind !== "me" || !due(ready(it), Date.now(), opening)) continue;
+    await learnFor(ai?.id === it.id ? ai : it, () => {}, true);
+  }
+}
+
 /* ------------------------------------------------------------------ share */
 function share() {
   const file = ai.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "MyAi";
@@ -605,3 +711,5 @@ const carried = $("carried").textContent.trim();
 if (carried) {
   try { open(fromFile(carried)); } catch { void home().then(() => say(t("say.badFile"), "bad")); }
 } else void home();
+// Learning by herself happens only here, at the helper, and only while this page is open.
+if (helper) { setTimeout(() => void tick(true), 3000); setInterval(() => void tick(false), LEARN.check); }

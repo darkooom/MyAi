@@ -96,3 +96,32 @@ export function search(ix, question, top = 20) {
     .sort((a, b) => b.score - a.score || a.at - b.at)
     .slice(0, top);
 }
+
+/* ------------------------------------------------ entries: limits and pieces */
+export const MOST = { entries: 2000, text: 20_000, file: 400_000, open: 200, feedback: 2000 };
+
+/** An id no entry of hers has yet. */
+export const freshId = (ai) => { let id; do id = crypto.randomUUID().slice(0, 8); while (ai.entries.some((e) => e.id === id)); return id; };
+
+/** Same text, calmer spaces: no runs of blanks, at most one empty line in a row. */
+export const tidy = (text) => text.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+
+/**
+ * Cuts a long text into pieces that each fit one entry: at a paragraph if one
+ * is near, else after a sentence, else between words. No text is lost.
+ */
+export function pieces(text, most = MOST.text) {
+  const out = [];
+  let rest = tidy(text);
+  while (rest.length > most) {
+    const room = rest.slice(0, most);
+    let cut = room.lastIndexOf("\n\n");
+    if (cut < most / 2) { const end = [...room.matchAll(/[.!?…]["'”’)\]]*\s/g)].pop(); cut = end ? end.index + end[0].length : -1; }
+    if (cut < most / 2) cut = Math.max(room.lastIndexOf(" "), room.lastIndexOf("\n"));
+    if (cut < most / 2) cut = most;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
