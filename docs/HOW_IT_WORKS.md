@@ -69,7 +69,7 @@ Otherwise it says "I don't know that yet" and keeps the question as an open ques
 It never writes an answer of its own. On the built-in sample person it finds the right entry for
 11 of 15 questions asked in other words (keywords alone: 10), and for all 15 once the four misses
 have been corrected. Eight questions written later, to check the word list was not made for the
-first ones, are answered 5 of 8. In English: 9, 8, 14 and 4 of 8. Answering freely in its own words
+first ones, are answered 5 of 8. In English the same four figures are: 9 of 15 reworded, 8 of 15 with keywords only, 14 of 15 after corrections, and 4 of 8 held-out. Answering freely in its own words
 needs a language model; that is planned for a later stage.
 
 After every lesson it asks itself one check question per entry and tells you how many it can

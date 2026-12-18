@@ -244,6 +244,7 @@ export default {
     pageAskMe: "This page contains everything it knows about you, personal things too. Anyone who has the file can read all of it. Save it anyway?",
     file: "As a backup",
     fileText: "Contains everything you taught it. You can open it here again and keep training.",
+    fileTextMe: "Contains everything you taught it. You can open it here again and keep training. The file also contains everything it knows about you – only give it to people who may read all of that.",
     save: "Save",
     close: "Close",
   },

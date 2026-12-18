@@ -71,7 +71,8 @@ export function teachMe(body, touch, ctx) {
   const drop = (gone) => { ai.entries = ai.entries.filter((e) => !gone.includes(e)); ai.feedback = ai.feedback.filter((f) => !gone.some((e) => e.id === f.entry)); };
 
   function drawPath() {
-    const done = [!!ai.name, answered() >= 5, written() >= 1, !!ai.net && !ai.stale, ai.asked >= 3 && ai.feedback.length >= 1];
+    // The default name is no step done; a changed name or an earlier lesson is.
+    const done = [ai.name !== t("names.me") || !!ai.net || ai.history.length > 0, answered() >= 5, written() >= 1, !!ai.net && !ai.stale, ai.asked >= 3 && ai.feedback.length >= 1];
     const next = done.indexOf(false);
     path.replaceChildren(
       h("header", {}, h("h2", {}, t("me.path.title")), h("span", { class: "dim" }, t("me.path.progress", { n: done.filter(Boolean).length, of: done.length }))),

@@ -249,3 +249,16 @@ test("remembering: offers the nearest entries to pick the right one from", () =>
   assert.equal(nearest(net, ai, "Wie wird das Wetter morgen?").length, 5);
   assert.equal(nearest(net, ai, "Wie wird das Wetter morgen?", 2).length, 2);
 });
+
+test("remembering: the film shows the practice question as written, cut short", () => {
+  const long = "Ich baue Möbel aus altem Holz und bringe jedem Stuhl bei, wie er gerade stehen soll. ".repeat(4);
+  const ai = { ...samples("de").me, entries: [...samples("de").me.entries, entry("long", "Werkstatt", long, 9)] };
+  const l = lesson(ai);
+  const words = new Set(ai.entries.flatMap((e) => `${e.title} ${e.text}`.split(/\s+/)));
+  for (let i = 0; i < 40; i++) {
+    const { item } = l.probe();
+    assert.ok(item.length <= 81, item);
+    // Not the folded form: every word is one the person wrote (typos would break this).
+    for (const w of item.replace(/…$/, "").split(/\s+/).filter(Boolean)) assert.ok(words.has(w), w);
+  }
+});

@@ -40,7 +40,9 @@ self.onmessage = async ({ data }) => {
     }
     tell(l.steps);
     // Measured here, so a large memory does not freeze the page after every lesson.
-    const covered = ai.kind === "me" ? coverage(l.net, ai) : null;
+    // A failed measurement only skips the coverage; the trained net is still delivered.
+    let covered = null;
+    try { covered = ai.kind === "me" ? coverage(l.net, ai) : null; } catch { covered = null; }
     self.postMessage({ type: "done", net: l.net.pack(), letters: l.letters ?? null, result: l.result(), coverage: covered });
   } catch (error) {
     self.postMessage({ type: "failed", message: String(error?.message ?? error) });

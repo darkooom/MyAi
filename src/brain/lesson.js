@@ -142,7 +142,7 @@ function remembering({ ai, seed, steps }) {
   /** A question as someone might ask it about passage `at`. */
   const query = (at, r) => {
     const own = told.get(list[at].entry);
-    if (own && r.chance(0.5)) { const text = own[r.int(own.length)]; return { text, ...talk.encode(text) }; }
+    if (own && r.chance(0.5)) { const text = own[r.int(own.length)]; return { text, shown: text, ...talk.encode(text) }; }
     let text;
     if (r.chance(0.5)) text = r.pick(parts[at]);
     else {
@@ -161,7 +161,7 @@ function remembering({ ai, seed, steps }) {
         changed[k] = r.pick(near(changed[k]));
       }
     }
-    return { text: changed.join(" "), ...talk.encode("", changed) };
+    return { text: changed.join(" "), shown: text, ...talk.encode("", changed) };
   };
   const vec = (c) => unit(net.embed(c.ids, c.values));
   /** Which passage of `pool` sits nearest to each question. */
@@ -246,7 +246,11 @@ function remembering({ ai, seed, steps }) {
       const at = look.pick(pool);
       const asked = query(at, look);
       const [found] = nearest([{ q: asked }], pool);
-      return { item: asked.text, label: at, guess: found.at, sure: found.sure };
+      // The film shows what was practised in the person's own words, not the
+      // folded, typo'd form the net trained on, and never more than a line or two.
+      const cut = asked.shown.slice(0, 80);
+      const own = asked.shown.length > 80 ? `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 40)).trimEnd()}…` : asked.shown;
+      return { item: own, label: at, guess: found.at, sure: found.sure };
     },
     result: () => result,
   };

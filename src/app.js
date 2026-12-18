@@ -591,7 +591,7 @@ function share() {
   const dialog = h("dialog", { onclose: () => dialog.remove(), onclick: (e) => e.target === dialog && dialog.close() }, h("div", {},
     h("h2", {}, t("share.title", { name: ai.name })),
     box(t("share.page"), t(`share.pageText${{ talk: "Talk", see: "", write: "Write", me: "Me" }[ai.kind]}`), () => (ai.kind !== "me" || confirm(t("share.pageAskMe"))) && download(`${file}.html`, "text/html", shell({ title: ai.name, css: $("look").textContent, js: core, carried: toFile(ai, { memory: ai.kind === "talk" }) }))),
-    box(t("share.file"), t("share.fileText"), () => download(`${file}.myai.json`, "application/json", toFile(ai))),
+    box(t("share.file"), t(ai.kind === "me" ? "share.fileTextMe" : "share.fileText"), () => download(`${file}.myai.json`, "application/json", toFile(ai))),
     h("button", { class: "quiet", onclick: () => dialog.close() }, t("share.close"))));
   document.body.append(dialog);
   dialog.showModal();

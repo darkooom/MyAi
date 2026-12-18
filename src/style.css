@@ -118,6 +118,7 @@ textarea { height: auto; padding: 10px 14px; resize: vertical; display: block; }
 .credits h1 { font: 400 19px/1.35 Title, sans-serif; margin-bottom: 10px; overflow-wrap: anywhere; }
 .score { display: grid; } .big { font: 400 46px/1.2 Title, sans-serif; color: var(--lamp); font-variant-numeric: tabular-nums; }
 .thought { position: absolute; right: 5vw; bottom: calc(12vh + 30px); width: 250px; display: grid; gap: 10px; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; text-shadow: 0 0 10px #000; }
+.thought p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .thought canvas { width: 52px; height: 52px; border-radius: 6px; } .thought .off { color: #b9cdd2; }
 .reel { position: absolute; z-index: 5; left: 5vw; right: 5vw; bottom: 0; height: 12vh; display: flex; align-items: center; gap: 10px; }
 .track { flex: 1; height: 3px; background: #ffffff2b; margin-right: 14px; } .track i { display: block; height: 100%; background: var(--lamp); transform-origin: left; transform: scaleX(0); }

@@ -244,6 +244,7 @@ export default {
     pageAskMe: "Diese Seite enthält alles, was sie über dich weiß, auch Persönliches. Wer die Datei hat, kann alles lesen. Trotzdem speichern?",
     file: "Als Sicherung",
     fileText: "Enthält alles, was du ihr beigebracht hast. Du kannst sie hier wieder öffnen und weiter trainieren.",
+    fileTextMe: "Enthält alles, was du ihr beigebracht hast. Du kannst sie hier wieder öffnen und weiter trainieren. Die Datei enthält auch alles, was sie über dich weiß – gib sie nur Menschen, die das lesen dürfen.",
     save: "Speichern",
     close: "Schließen",
   },
