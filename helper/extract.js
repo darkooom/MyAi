@@ -45,7 +45,7 @@ function attributes(text) {
 /** Same text, calmer: one space between words, trimmed lines, at most one empty line in a row. */
 export const calm = (text) => text.replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
-/** @returns {{ title: string, text: string, links: string[] }} */
+/** @returns {{ title: string, text: string, links: string[], labels: { [link: string]: string } }} labels: the words on each link */
 export function extract(html, address) {
   const source = String(html).replace(/<!--[\s\S]*?(-->|$)/g, " ").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, " ");
   let base;
@@ -53,13 +53,15 @@ export function extract(html, address) {
   const all = []; // text outside anything skipped
   const core = []; // text inside article or main
   const links = new Set();
+  const labels = new Map(); // link -> the words on it
+  let label = null; // the link being read
   let title = "";
   let heading = null; // text of the first h1, while it is being read
   let firstHeading = "";
   const skip = new Map(); // tag -> how deep we are inside it
   let skipping = 0;
   let inside = 0; // depth inside article/main
-  const put = (s) => { if (skipping) return; all.push(s); if (inside) core.push(s); if (heading !== null) heading += s; };
+  const put = (s) => { if (label) labels.set(label, (labels.get(label) ?? "") + s); if (skipping) return; all.push(s); if (inside) core.push(s); if (heading !== null) heading += s; };
 
   const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
   let at = 0;
@@ -86,9 +88,10 @@ export function extract(html, address) {
       try {
         const u = new URL(attrs.href, base);
         u.hash = "";
-        if ((u.protocol === "http:" || u.protocol === "https:") && links.size < MOST.links) links.add(u.href);
+        if ((u.protocol === "http:" || u.protocol === "https:") && (links.has(u.href) || links.size < MOST.links)) { links.add(u.href); label = u.href; }
       } catch { /* not an address */ }
     }
+    if (name === "a" && closing) label = null;
     const hides = SKIP.has(name) || (EDGE.has(name) && !inside);
     if (hides && !VOID.has(name)) {
       const depth = skip.get(name) ?? 0;
@@ -108,7 +111,8 @@ export function extract(html, address) {
   if (at < source.length) put(entities(source.slice(at)));
   const main = calm(core.join(""));
   const text = main.length >= 200 ? main : calm(all.join(""));
-  return { title: (title || firstHeading).slice(0, MOST.title), text: text.slice(0, MOST.text), links: [...links] };
+  const said = Object.fromEntries([...labels].map(([k, v]) => [k, calm(v).slice(0, 200)]));
+  return { title: (title || firstHeading).slice(0, MOST.title), text: text.slice(0, MOST.text), links: [...links], labels: said };
 }
 
 /** A page as the crawler got it: HTML is taken apart, plain text stays as it is. */
@@ -118,7 +122,7 @@ export function read(page) {
     let name = url.pathname.split("/").filter(Boolean).pop() ?? "";
     try { name = decodeURIComponent(name); } catch { /* keep as it is */ }
     name ||= url.hostname;
-    return { title: name.slice(0, MOST.title), text: calm(page.text).slice(0, MOST.text), links: [] };
+    return { title: name.slice(0, MOST.title), text: calm(page.text).slice(0, MOST.text), links: [], labels: {} };
   }
   return extract(page.text, page.url);
 }

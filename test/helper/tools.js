@@ -4,7 +4,7 @@ import { request } from "node:http";
 /** A raw request, so that Host and Origin can be anything a stranger would send. */
 export function call(port, { method = "GET", path = "/", headers = {}, body } = {}) {
   return new Promise((done, fail) => {
-    const req = request({ host: "127.0.0.1", port, method, path, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+    const req = request({ host: "127.0.0.1", port, method, path, agent: false, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
       const parts = [];
       res.on("data", (c) => parts.push(c));
       res.on("end", () => {
@@ -23,7 +23,8 @@ export function call(port, { method = "GET", path = "/", headers = {}, body } = 
 
 /**
  * A small web site on this computer for the crawler to visit. Each path is a
- * string (an HTML page) or { status, location, type, body, wait }. Every visit
+ * string (an HTML page), { status, location, type, body, wait }, or a function
+ * of the address that gives one of those. Every visit
  * is written into `log` with the time it arrived.
  */
 export async function site(pages) {
@@ -32,7 +33,8 @@ export async function site(pages) {
   const server = createServer((req, res) => {
     const path = req.url;
     log.push({ path, at: Date.now() });
-    const page = pages[path] ?? pages[path.split("?")[0]];
+    let page = pages[path] ?? pages[path.split("?")[0]];
+    if (typeof page === "function") page = page(new URL(path, "http://x"));
     if (page === undefined) { res.writeHead(404, { "content-type": "text/plain" }).end("missing"); return; }
     const p = typeof page === "string" ? { body: page, type: path === "/robots.txt" ? "text/plain" : "text/html; charset=utf-8" } : page;
     const send = () => {
