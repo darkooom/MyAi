@@ -7,6 +7,7 @@ Du brauchst kein Vorwissen, kein Konto und kein Internet.
 1. Lade die Datei **[MyAi.html](../MyAi.html)** herunter (auf der nächsten Seite: *Download raw file*).
 2. Öffne sie mit einem Doppelklick.
 3. Drück auf **Erst mal zuschauen**. Du siehst, wie eine KI lernt, Horoskope zu schreiben.
+4. Oder drück auf **Wie funktioniert eine KI?**. Sieben kurze Szenen erklären, was in ihr passiert. Mit **Weiter** und **Zurück** blätterst du, Esc bringt dich zur Startseite. Zum Nachlesen: [Wie funktioniert eine KI?](WIE_KI_FUNKTIONIERT.md)
 
 ## Eine KI, die Fragen beantwortet
 
@@ -33,9 +34,33 @@ Tipp: Nimm als weiteres „Ding“ das leere Bild ohne alles auf und nenne es �
 2. Nach dem Training gibst du ein erstes Wort vor, und sie schreibt weiter.
 3. Mit **Fantasie** stellst du ein, wie sehr sie sich vom Text entfernt.
 
+## Eine KI, die dich kennt
+
+1. Wähle **Dich kennen**. Oben siehst du **Dein Weg**: Er zeigt immer den nächsten Schritt und was er bewirkt.
+2. Gib ihr einen Namen.
+3. Beantworte unter **Über mich** mindestens fünf Fragen. Leere Felder überspringt sie.
+4. Schreib eine **Notiz**, zum Beispiel über einen Termin oder einen Plan. Oder füge unter **Dateien** eine Textdatei hinzu (.txt, .md oder eine gespeicherte Webseite).
+5. Drück auf **Training starten**. Sie lernt, welche Frage zu welcher Stelle in deinen Texten passt.
+6. Stell ihr Fragen. Zu jeder Antwort steht, aus welchem Eintrag sie stammt und von wann.
+
+Keine Lust zu tippen? **Keine Idee? Fertiges Beispiel nehmen** füllt sie mit einer erfundenen Beispiel-Person.
+
+Liegt sie daneben, drück auf **Stimmt nicht**. Sie zeigt dir die Stellen, die in Frage kommen, und du wählst die richtige. Steht die Antwort noch nirgends, tippst du sie ein. Danach lernt sie kurz dazu und sagt dir, wie viele Fragen über dich sie jetzt beantworten kann.
+
+Weiß sie etwas nicht, sagt sie „Das weiß ich noch nicht“. Die Frage landet bei **Offene Fragen**. Trag dort die Antwort ein, beim nächsten Training lernt sie es.
+
+Gut zu wissen:
+
+- Fragen in anderen Worten versteht sie anfangs nur zum Teil. Mit jeder Korrektur trifft sie besser.
+- Sie lernt nur aus deinem Gedächtnis. Dazu hat sie eine kleine eingebaute Liste mit Alltagswörtern, die zusammengehören, etwa „Arbeit“ und „Job“. Damit übt sie, auch andere Worte zu verstehen.
+- Sie antwortet mit Sätzen aus deinen Einträgen, nicht frei in eigenen Worten. Das soll später ein eigenes kleines Sprachmodell können.
+- **Als fertige Seite** weitergegeben enthält sie alles, was sie über dich weiß. Gib sie nur Menschen, die das lesen dürfen.
+
+Später soll sie auch Webseiten lesen können, die du ihr nennst, und offene Fragen selbst nachschlagen. Was sie dabei findet, prüfst du, bevor sie es lernt. Ein Datum dafür gibt es noch nicht.
+
 ## Was sie nicht kann
 
-Sie weiß nur, was du ihr gezeigt hast. Antworten erfindet sie nicht, sie wählt eine von deinen aus. Und sie erkennt deine Tasse auf deinem Tisch, aber nicht jede Tasse der Welt.
+Sie weiß nur, was du ihr gezeigt hast. Antworten erfindet sie nicht: Sie wählt eine von deinen aus oder zeigt Sätze aus deinen eigenen Einträgen. Und sie erkennt deine Tasse auf deinem Tisch, aber nicht jede Tasse der Welt.
 
 ## Weitergeben
 

@@ -18,3 +18,10 @@ test("the questions about you are fifteen in both languages", () => {
   assert.equal(de.me.about.questions.length, 15);
   assert.equal(en.me.about.questions.length, 15);
 });
+
+test("the chapter on how an AI works has seven scenes in both languages", () => {
+  for (const lang of [de, en]) {
+    assert.equal(lang.explain.scenes.length, 7);
+    for (const scene of lang.explain.scenes) assert.ok(scene.title && scene.text);
+  }
+});

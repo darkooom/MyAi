@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/darkooom/MyAi/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/darkooom/MyAi/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="One file, about 160 KB" src="https://img.shields.io/badge/One%20file-160%20KB-ffbe78">
+  <img alt="One file, about 225 KB" src="https://img.shields.io/badge/One%20file-225%20KB-ffbe78">
   <img alt="Runtime dependencies: none" src="https://img.shields.io/badge/Runtime%20dependencies-none-4c8b9b">
   <img alt="Works offline" src="https://img.shields.io/badge/Works-offline-4c8b9b">
   <img alt="Languages: English and German" src="https://img.shields.io/badge/Language-English%20%C2%B7%20Deutsch-1b343c">
@@ -14,11 +14,13 @@
 <p align="center">
   <a href="#quick-start"><b>Quick start</b></a>
   &nbsp;·&nbsp;
-  <a href="#three-things-it-can-learn"><b>What it learns</b></a>
+  <a href="#four-things-it-can-learn"><b>What it learns</b></a>
   &nbsp;·&nbsp;
   <a href="#is-it-really-learning"><b>Is it real?</b></a>
   &nbsp;·&nbsp;
   <a href="docs/HOW_IT_WORKS.md"><b>How it works</b></a>
+  &nbsp;·&nbsp;
+  <a href="docs/WIE_KI_FUNKTIONIERT.md"><b>Wie funktioniert eine KI?</b></a>
   &nbsp;·&nbsp;
   <a href="docs/ANLEITUNG.md"><b>Deutsche Anleitung</b></a>
 </p>
@@ -43,23 +45,30 @@ minute later you can talk to it, correct it and hand it to a friend as a single 
 2. Double-click it.
 
 That is all. No installation, no account, no internet connection. Press **Watch one learn first**
-if you would rather see it happen before you try it yourself.
+if you would rather see it happen before you try it yourself, or **How does an AI work?** for seven
+short scenes that explain what goes on inside.
 
-## Three things it can learn
+## Four things it can learn
 
 <table>
   <tr>
-    <td width="33%" valign="top">
+    <td width="50%" valign="top">
       <b>Give answers</b><br>
       Write down a few ways people ask something, and what the answer is. It understands new wordings and typos, and says so when nobody has taught it something.
     </td>
-    <td width="33%" valign="top">
+    <td width="50%" valign="top">
       <b>Recognise things</b><br>
       Hold something up to the camera, choose photos or draw. One click takes twenty pictures. After that it tells you live what it sees.
     </td>
-    <td width="33%" valign="top">
+  </tr>
+  <tr>
+    <td valign="top">
       <b>Write text</b><br>
       Give it something to read. It starts with a jumble of letters, finds syllables, then words, then sentences in the style of your text.
+    </td>
+    <td valign="top">
+      <b>Know you</b><br>
+      Answer questions about yourself, write notes, add text files. A guided path shows the next step. It answers with sentences from your own entries, says where they come from, and admits when it does not know.
     </td>
   </tr>
 </table>
@@ -68,7 +77,7 @@ if you would rather see it happen before you try it yourself.
 
 ### No empty page
 
-Three abilities, described in one sentence each. The figure takes the form of whatever you point
+Four abilities, described in one sentence each. The figure takes the form of whatever you point
 at: a voice, an eye or handwriting.
 
 <img src="docs/readme/start.webp" alt="Start screen with three choices; a large glowing eye made of points looks at the visitor" width="100%">
@@ -124,6 +133,11 @@ with <code>npm run pictures</code>.</sub>
 Yes. There is no hidden service and no ready-made model inside. The net starts with random
 numbers and learns only from what you give it.
 
+One honest addition: **Know you** ships with a small hand-written list of everyday words that
+belong together, about 150 groups each in German and English ("job, work, profession"). The net
+is still trained from zero and only on your memory; the list only lets it practise with related
+words, so that "What kind of work do you do?" can find your note about your job.
+
 ```mermaid
 flowchart LR
     YOU["Your examples"] --> MIX["Altered on purpose<br/>typos, tilt, light"]
@@ -146,17 +160,26 @@ speed. [The full list](docs/HOW_IT_WORKS.md#what-is-real-on-screen-and-what-is-s
 | Ice cream parlour | 32 questions   |           262,598 |              ≈ 0.5 s | Built-in exam: 3 of 6 wordings it had never seen²         |
 | Doodles          | 48 drawings    |            60,740 |                ≈ 4 s | 144 of 144 new drawings from the same generator           |
 | Horoscopes       | 12,389 letters |           100,775 |               ≈ 10 s | Over 80 % real words from the text (checked by a test)    |
+| Sample person    | 40 entries     |         1,073,600 |                ≈ 9 s | Questions in other words: 11 of 15 (English 9), after correcting the misses 15 of 15 (English 14)³ |
 
-<sub>¹ Node.js 24 on an Apple-silicon Mac. ² A handful of examples is not much. More wordings per topic are what helps, and the app says so.</sub>
+<sub>¹ Node.js 24 on an Apple-silicon Mac. ² A handful of examples is not much. More wordings per topic are what helps, and the app says so. ³ Keyword search alone finds 10 of 15 (English 8). Eight more questions, written only after the word list was finished, are answered 5 of 8 (English 4), before and after the corrections: a correction helps questions like it, not every question.</sub>
 
 ## What it cannot do
 
 - It is not ChatGPT. It knows nothing about the world, only what you showed it.
-- It does not invent answers. In a conversation it picks one of the answers you wrote.
+- It does not invent answers. In a conversation it picks one of the answers you wrote. *Know
+  you* shows sentences from your own entries, always with the entry and date they come from.
+- *Know you* understands questions in other words only partly at first. It gets better with
+  every *That is wrong*. It does not yet answer freely in its own words.
 - It recognises your cup on your table, not every cup in the world.
 - It writes in the style of your text, without any idea whether the content is true.
 
 That is the point: at this size you can see where an AI gets its knowledge from, and where it ends.
+
+**Coming later**, as an outlook and without a date: a small helper program on your computer that
+can read web pages you choose and look up open questions for you to check, and after that an own
+small language model, trained on your memory, that answers in its own words and still names its
+sources.
 
 ## Privacy
 
@@ -166,7 +189,8 @@ any request it might try to make. There is no telemetry and no web font from els
 pictures are reduced to 64 × 64 pixels before they are stored.
 
 When you pass on a finished page, the dialog tells you what is inside. A writing AI can repeat
-passages from the text it has read, so do not share one that has read your diary.
+passages from the text it has read, so do not share one that has read your diary. A finished page
+of *Know you* contains everything it knows about you, and the app asks before saving it.
 
 ## For developers
 
@@ -182,12 +206,12 @@ npm run dev        # http://localhost:4600, rebuilds on every change
 | Command            | Purpose                                                             |
 | ------------------ | ------------------------------------------------------------------- |
 | `npm run build`    | Pack everything into `MyAi.html`                                    |
-| `npm test`         | Train all three abilities for real and check what they can do       |
+| `npm test`         | Train all four abilities for real and check what they can do        |
 | `npm run check`    | Make sure `MyAi.html` matches the source                            |
 | `npm run pictures` | Film the README pictures again (needs Chrome, ffmpeg, WebP tools)   |
 
 ```text
-src/brain/    the neural net, written by hand, and the three abilities
+src/brain/    the neural net, written by hand, and the four abilities
 src/being/    the figure: point clouds, shaders, anatomy of the real net
 src/ui/       camera, drawing pad, storage, sound
 src/lang/     English and German

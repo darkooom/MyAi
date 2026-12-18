@@ -218,6 +218,22 @@ export default {
       answer: "Write the answer",
     },
   },
+  explain: {
+    open: "How does an AI work?",
+    step: "Scene {n} of {of}",
+    next: "Next",
+    prev: "Back",
+    done: "Done",
+    scenes: [
+      { title: "A neuron", text: "A neuron is a tiny sum. It gets a few numbers, adds them up and passes on a number of its own when enough comes together. That is all it can do. Think of every point here as one such neuron. On its own it is only dust." },
+      { title: "Weights", text: "Neurons are joined by threads. Every thread has a weight: a number that says how strongly a signal gets through. Warm threads make it stronger, cold ones hold it back. At the start every weight is chance. What you see here is a real, freshly made net. It knows nothing yet." },
+      { title: "Learning means sending the error back", text: "The AI guesses. Then it compares its answer with the right one and measures how far off it was. It sends this error backwards through the net: every weight moves a tiny step in the direction that makes the error smaller. That happens thousands of times. There is no bigger secret behind it." },
+      { title: "Practice and exam", text: "Learning by heart does not get you through an exam with new questions. So MyAi holds back some of your examples. The AI practises with the rest, often altered on purpose: with typos, asked differently, held at a tilt. At the end it is tested on the examples it never saw. The app shows you the result after training." },
+      { title: "Meaning as a place in space", text: "“Know you” turns every sentence into 128 numbers. The numbers are like a place in a space. While training, it learns from your memory: what means the same should end up in the same place. “Which city are you living in?” should land close to your answer “I live in Freiburg”, although hardly a word is the same. A small built-in list of everyday words that belong together helps it practise. When you ask something, it looks for the passage that lies closest. It does not always get it right yet. Every “That is wrong” makes it better." },
+      { title: "Language models predict the next word", text: "Large language models like ChatGPT do one thing at heart: they read the text so far and predict which word comes next. Then the next one, and the next. For that they have billions of weights and have read huge amounts of text. “Write text” in MyAi does the same on a small scale, letter by letter and only with your text." },
+      { title: "Why AIs make things up, and how sources help", text: "A language model picks the word that most likely fits, not the one that is true. When it lacks the knowledge, the answer still sounds fluent. Then it makes something up. What helps is answering only from sources you can check. “Know you” does just that: with every answer it shows which entry it comes from. If it finds nothing, it says “I don't know that yet”." },
+    ],
+  },
   share: {
     title: "Pass on {name}",
     page: "As a finished page",

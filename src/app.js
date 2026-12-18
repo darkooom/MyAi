@@ -8,6 +8,7 @@ import { createBeing } from "./being/being.js";
 import de from "./lang/de.js";
 import en from "./lang/en.js";
 import { samples } from "./samples.js";
+import { explain } from "./screens/explain.js";
 import { aliveMe, progress, teachMe } from "./screens/me.js";
 import { shell } from "./shell.js";
 import { createCamera, drawPad, readPhoto, thumb } from "./ui/eyes.js";
@@ -150,6 +151,7 @@ async function home() {
     h("h2", {}, t("ask")), list,
     h("div", { class: "row" },
       h("button", { class: "second", onclick: () => { ai = { ...fresh("write"), ...samples(lang).write }; train(); } }, t("demo")),
+      h("button", { class: "second", onclick: () => explain({ t, h, say, being, show, home }) }, t("explain.open")),
       h("button", { class: "quiet", onclick: load }, t("openFile"))),
     mine));
   rest();

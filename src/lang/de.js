@@ -218,6 +218,22 @@ export default {
       answer: "Antwort eintragen",
     },
   },
+  explain: {
+    open: "Wie funktioniert eine KI?",
+    step: "Szene {n} von {of}",
+    next: "Weiter",
+    prev: "Zurück",
+    done: "Fertig",
+    scenes: [
+      { title: "Ein Neuron", text: "Ein Neuron ist eine winzige Rechnung. Es bekommt ein paar Zahlen, zählt sie zusammen und gibt selbst eine Zahl weiter, wenn genug zusammenkommt. Mehr kann es nicht. Stell dir jeden Punkt hier als so ein Neuron vor. Allein ist es nur Staub." },
+      { title: "Gewichte", text: "Neuronen hängen mit Fäden zusammen. Jeder Faden hat ein Gewicht: eine Zahl, die sagt, wie stark ein Signal durchkommt. Warme Fäden verstärken, kalte bremsen. Am Anfang ist jedes Gewicht Zufall. Was du hier siehst, ist ein echtes, frisches Netz. Es weiß noch nichts." },
+      { title: "Lernen heißt Fehler zurückgeben", text: "Die KI rät. Dann vergleicht sie ihre Antwort mit der richtigen und misst, wie weit sie danebenlag. Diesen Fehler schickt sie rückwärts durch das Netz: Jedes Gewicht rückt ein kleines Stück in die Richtung, die den Fehler kleiner macht. Das passiert tausende Male. Mehr Geheimnis steckt nicht dahinter." },
+      { title: "Üben und Prüfen", text: "Wer nur auswendig lernt, besteht keine Prüfung mit neuen Fragen. Darum hält MyAi einen Teil deiner Beispiele zurück. Die KI übt mit dem Rest, oft absichtlich verändert: mit Tippfehlern, anders gestellt, schief gehalten. Zum Schluss wird sie mit den zurückgehaltenen Beispielen geprüft. Das Ergebnis zeigt dir die App nach dem Training." },
+      { title: "Bedeutung als Ort im Raum", text: "„Dich kennen“ macht aus jedem Satz 128 Zahlen. Die Zahlen sind wie ein Ort in einem Raum. Beim Training lernt sie aus deinem Gedächtnis: Was dasselbe meint, soll am selben Ort landen. „In welcher Stadt lebst du?“ soll also nah bei deiner Antwort „Ich wohne in Freiburg“ liegen, obwohl kaum ein Wort gleich ist. Eine kleine eingebaute Liste mit Alltagswörtern, die zusammengehören, hilft ihr beim Üben. Fragst du sie etwas, sucht sie die Stelle, die am nächsten liegt. Ganz sicher trifft sie noch nicht. Jedes „Stimmt nicht“ macht sie besser." },
+      { title: "Sprachmodelle sagen das nächste Wort voraus", text: "Große Sprachmodelle wie ChatGPT tun im Kern eine Sache: Sie lesen den Text bis hierher und sagen voraus, welches Wort als Nächstes kommt. Dann das nächste, und wieder das nächste. Dafür haben sie Milliarden Gewichte und riesige Mengen Text gelesen. „Texte schreiben“ in MyAi macht dasselbe im Kleinen, Buchstabe für Buchstabe und nur mit deinem Text." },
+      { title: "Warum KIs erfinden und wie Quellen helfen", text: "Ein Sprachmodell wählt das Wort, das am wahrscheinlichsten passt, nicht das, das stimmt. Fehlt ihm das Wissen, klingt die Antwort trotzdem flüssig. Dann erfindet es etwas. Dagegen hilft, nur aus Quellen zu antworten, die man nachlesen kann. „Dich kennen“ macht es so: Zu jeder Antwort zeigt sie, aus welchem Eintrag sie stammt. Findet sie nichts, sagt sie „Das weiß ich noch nicht“." },
+    ],
+  },
   share: {
     title: "{name} weitergeben",
     page: "Als fertige Seite",

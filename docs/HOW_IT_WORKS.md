@@ -14,6 +14,7 @@ measured slopes, so the maths is checked and not assumed.
 | Answers     | Words, word pairs and three-letter pieces, hashed to 4,096 inputs           | 64       | One value per topic, plus "none"      |
 | Recognising | A 64 × 64 picture as 12 × 12 colours and 8 × 8 cells of edge directions     | 64       | One value per thing                   |
 | Writing     | The last 18 characters                                                      | 128 + 64 | One value per character               |
+| Remembering | A question or a passage, coded like Answers into 4,096 inputs               | 256 + 64 | 128 numbers: a place in a space of meaning |
 
 ### Answers
 
@@ -39,9 +40,46 @@ The net predicts the next character, again and again. It has no notion of facts.
 is the sampling temperature: low values take the likeliest character, high values take risks.
 A small net can repeat whole passages of its text, so treat a shared writer like the text itself.
 
+### Remembering
+
+*Know you* keeps everything you tell it as entries: answers to the questions about you, notes
+and text files. Each entry is cut into passages of at most 600 characters. Its net does not pick
+a class. It turns any text into 128 numbers, a place in a space of meaning, and learns that a
+question and the passage it belongs to should lie close together (contrastive learning):
+
+- From every passage it makes its own practice questions: one of its sentences or a short run of
+  its words, with letters dropped or swapped.
+- Half of the time a word is swapped for one that means the same. These come from a small
+  hand-written list in [`src/brain/lexicon.js`](../src/brain/lexicon.js): everyday word groups,
+  about 150 each in German and English. That list is the only knowledge in it that you did not
+  give it. The net itself starts from random numbers and is trained only on your memory.
+- In each step 16 passages are drawn. Each question is pulled towards its own passage and pushed
+  away from the 15 others, with a softmax over their similarities.
+- Every *That is wrong* with the right place becomes a training pair of its own that comes round
+  again and again.
+
+When you ask, two sides vote: a keyword search (BM25 on the same words and pieces, so typos are
+forgiven) and the net, which finds passages that mean the same in other words. The keyword side
+leads; the net settles what keywords alone cannot tell apart. It only answers when enough of the
+telling words in your question occur in its memory at all, and when the best passage fits well
+enough. Then it shows the sentences that fit best, from up to three entries, each with the entry
+and date it comes from.
+Otherwise it says "I don't know that yet" and keeps the question as an open question.
+
+It never writes an answer of its own. On the built-in sample person it finds the right entry for
+11 of 15 questions asked in other words (keywords alone: 10), and for all 15 once the four misses
+have been corrected. Eight questions written later, to check the word list was not made for the
+first ones, are answered 5 of 8. In English: 9, 8, 14 and 4 of 8. Answering freely in its own words
+needs a language model; that is planned for a later stage.
+
+After every lesson it asks itself one check question per entry and tells you how many it can
+answer, and how many it could before when that changed.
+
 ## The exam
 
-If a topic or thing has at least five examples, about a fifth of them are held back. After 85 %
+If a topic or thing has at least five examples, about a fifth of them are held back. *Know you*
+makes one fixed question for a fifth of its passages, apart from its practice questions, and is
+tested on those. After 85 %
 of the training the net is tested on them once, and that is the number you see. Then they join
 the remaining training, so nothing you taught is wasted.
 
@@ -72,12 +110,13 @@ text, never as markup.
 ## Source
 
 ```text
-src/brain/     the net, the three abilities, the lesson and the background worker
+src/brain/     the net, the four abilities, the lesson and the background worker
 src/being/     the figure: point clouds, shaders, anatomy of the real net
 src/ui/        page helpers, camera and drawing pad, storage, sound
 src/lang/      German and English
 src/samples.js ready-made lessons
 src/app.js     the screens
+src/screens/   "Know you" and the chapter "How does an AI work?"
 src/shell.js   the page around it all, including the security policy
 build.mjs      packs everything into MyAi.html
 ```
