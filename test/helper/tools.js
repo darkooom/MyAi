@@ -14,8 +14,9 @@ export function call(port, { method = "GET", path = "/", headers = {}, body } = 
         done({ status: res.statusCode, headers: res.headers, data });
       });
     });
-    req.on("error", fail);
-    // A server that answers before it has read everything (413) closes on us: that is fine.
+    // A server that answers before it has read everything (413) may cut the upload short:
+    // its answer is what counts, so an error only fails the call if no answer follows.
+    req.on("error", (e) => setTimeout(() => fail(e), 1000));
     req.on("socket", (socket) => socket.on("error", () => {}));
     req.end(body);
   });
