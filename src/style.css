@@ -51,6 +51,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 [data-scene="home"] #subtitle { left: 68%; width: min(520px, 40vw); }
 [data-scene="side"] #subtitle { left: calc((100vw - 560px) / 2); width: min(520px, calc(100vw - 640px)); }
 [data-scene="film"] #subtitle { bottom: calc(12vh + 26px); font-size: 26px; }
+/* Beside the credits (left) and the thought (right) the subtitle keeps to the gap between them; narrow screens are handled below. */
+@media (min-width: 901px) { [data-scene="film"] #subtitle { width: min(720px, calc(100vw - 2 * (5vw + 276px))); font-size: 22px; } }
 
 #page { position: absolute; inset: 0; }
 .poster { text-shadow: 0 0 18px #04090b; height: 100%; width: min(600px, 50vw); margin-left: max(36px, 5vw); padding: 84px 0 40px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; pointer-events: auto; }
